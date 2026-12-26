@@ -131,7 +131,11 @@ $env:COURSE_REVIEW_APK_PASSWORD = "你的签名密码"
 python scripts/build_apk.py -o dist/course-pocket-3.1.0.apk
 ```
 
-### 3. （可选）重新编译 JNI 原生库 (`libcourse_qwen.so`)
+### 3. 下载完整apk软件
+
+详见 https://github.com/looyeii/study
+
+### 4. （可选）重新编译 JNI 原生库 (`libcourse_qwen.so`)
 
 预编译库已存放在 `native/qwen/prebuilt/` 中，常规修改 Java/Web 代码无需重编 C++。如需升级 `llama.cpp` 或修改 `bridge.cpp`，请参见 [native/qwen/README.md](native/qwen/README.md)。
 
