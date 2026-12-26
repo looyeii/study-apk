@@ -1,0 +1,33 @@
+# Build outputs & local signing keys (NEVER commit signing keys!)
+dist/
+out/
+build/
+*.apk
+*.apks
+*.aab
+*.crd
+*.keystore
+*.jks
+*.p12
+password.txt
+.signing/
+
+# Optional local course packs / private exam banks
+course-data/
+
+# Python & Node caches
+__pycache__/
+*.py[cod]
+node_modules/
+*.log
+*.err
+
+# Local secrets & IDE / OS files
+.env
+.env.local
+*.local.json
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

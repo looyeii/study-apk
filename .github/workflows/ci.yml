@@ -1,0 +1,57 @@
+name: Syntax & Manifest Check
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check JS/CJS/MJS syntax
+        run: |
+          node -e '
+          const fs = require("node:fs"), path = require("node:path"), { execFileSync } = require("node:child_process");
+          let count = 0;
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (entry.name === ".git" || entry.name === "node_modules" || entry.name === "dist") continue;
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if ((entry.name.endsWith(".js") || entry.name.endsWith(".cjs") || entry.name.endsWith(".mjs")) && !entry.name.endsWith(".min.js")) {
+                execFileSync(process.execPath, ["--check", full], { stdio: "inherit" });
+                count++;
+              }
+            }
+          }
+          walk(".");
+          console.log(`Checked ${count} JS/CJS/MJS files OK.`);
+          '
+      - name: Check Python scripts & AndroidManifest.xml
+        run: |
+          python - <<'PY'
+          import py_compile
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          py_files = sorted(Path("scripts").rglob("*.py"))
+          for f in py_files:
+              py_compile.compile(str(f), doraise=True)
+          print(f"Checked {len(py_files)} Python files OK.")
+
+          manifest = ElementTree.parse("android/AndroidManifest.xml").getroot()
+          pkg = manifest.attrib.get("package", "")
+          ver = manifest.attrib.get("{http://schemas.android.com/apk/res/android}versionName", "")
+          code = manifest.attrib.get("{http://schemas.android.com/apk/res/android}versionCode", "")
+          assert pkg and ver and code.isdigit(), f"Invalid manifest attributes: {pkg}, {ver}, {code}"
+          print(f"AndroidManifest.xml OK: package={pkg}, versionName={ver}, versionCode={code}")
+          PY

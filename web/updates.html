@@ -1,0 +1,20 @@
+<section class="settings-card" aria-labelledby="updates-title">
+  <h2 id="updates-title">应用更新</h2>
+  <div class="font-import update-version">
+    <p>当前版本 {{version}}</p>
+    <button type="button" id="check-update">检查更新</button>
+  </div>
+  <details class="font-help" id="update-options">
+    <summary>更新地址</summary>
+    <div id="update-list" role="radiogroup" aria-label="选择更新地址"></div>
+    <label for="update-url">添加其他更新地址</label>
+    <input type="url" id="update-url" placeholder="https://…/latest.json"
+           autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="2048">
+    <div class="font-import update-actions">
+      <button type="button" id="save-update">保存并检查</button>
+      <button type="button" id="clear-update" hidden>移除所选地址</button>
+    </div>
+  </details>
+  <p id="update-status" role="status"></p>
+</section>
+<script src="/updates.js"></script>
