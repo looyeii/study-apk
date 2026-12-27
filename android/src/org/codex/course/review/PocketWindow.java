@@ -100,8 +100,12 @@ final class PocketWindow {
         settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(view,false);
         back.setOnClickListener(v->d.dismiss());
-        reload.setOnClickListener(v->{busy=false;view.loadUrl((account?ADDRESS+"&deviceSync=account":ADDRESS)+"&_t="+System.currentTimeMillis());});
+        reload.setOnClickListener(v->{busy=false;CloudSdkFallback.clearMemoryCache();view.loadUrl((account?ADDRESS+"&deviceSync=account":ADDRESS)+"&_t="+System.currentTimeMillis());});
         view.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+                WebResourceResponse sdk=CloudSdkFallback.intercept(activity,r);
+                return sdk!=null?sdk:super.shouldInterceptRequest(w,r);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
                 return !trusted(r.getUrl().toString());
             }
