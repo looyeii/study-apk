@@ -111,6 +111,10 @@ final class PocketSync {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(view,false);
         view.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest request){
+                WebResourceResponse sdk=CloudSdkFallback.intercept(activity,request);
+                return sdk!=null?sdk:super.shouldInterceptRequest(w,request);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest request){return !trusted(request.getUrl().toString());}
             @Override public void onPageFinished(WebView w,String url){if(w==background&&trusted(url)&&trusted(w.getUrl())){loaded=true;execute();}}
             @Override public void onReceivedError(WebView w,WebResourceRequest request,WebResourceError error){if(w==background&&request.isForMainFrame())failActive("暂时无法连接云题库");}

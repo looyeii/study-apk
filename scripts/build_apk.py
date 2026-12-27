@@ -251,6 +251,10 @@ def build(stage, *, output_path=OUTPUT):
     # Copy core web assets
     for name in ("courses.css", "updates.js", "swipe.js", "progress.js", "sync.js", "sync.css", "preferences.js", "packs.js"):
         shutil.copy2(WEB_DIR / name, assets / name)
+    vendor_sdk = WEB_DIR / "vendor" / "workbuddy-cloud-sdk.global.js"
+    if vendor_sdk.is_file():
+        (assets / "vendor").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(vendor_sdk, assets / "vendor" / "workbuddy-cloud-sdk.global.js")
 
     bundled = ("progress.js", "sync.js", "course-switch.js", "practice-hooks.js")
     (assets / "course-switch.js").write_bytes(b"\n".join((WEB_DIR / n).read_bytes() for n in bundled))
