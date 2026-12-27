@@ -103,7 +103,7 @@ public final class StudyActivity extends Activity {
         CoursePacks.init(getFilesDir(), path -> getAssets().open("pack-overrides/" + path)); LegacyImport.checkCache(this);
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(Color.rgb(255, 247, 227));
+        layout.setBackgroundColor(initialThemeBg());
         layout.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -135,7 +135,7 @@ public final class StudyActivity extends Activity {
 
     private WebView createStudyWeb() {
         WebView web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(255, 247, 227));
+        web.setBackgroundColor(initialThemeBg());
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -166,6 +166,27 @@ public final class StudyActivity extends Activity {
 
         return web;
     }
+    private int themeBgColor(String theme) {
+        if (theme == null) return 0xfff1f1ee;
+        switch (theme) {
+            case "warm": return 0xfffbefce;
+            case "light": return 0xfff1f1ee;
+            case "green": return 0xffe6ede4;
+            case "blue": return 0xffe5edf4;
+            case "dark": return 0xff0e0f10;
+            default: return 0xfff1f1ee;
+        }
+    }
+
+    private int initialThemeBg() {
+        String saved = getSharedPreferences("appearance", MODE_PRIVATE).getString("theme", null);
+        if (saved == null) {
+            boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            saved = dark ? "dark" : "light";
+        }
+        return themeBgColor(saved);
+    }
+
     private final class Appearance {
         private String appliedTheme;
         @JavascriptInterface public boolean isSystemDark() {
@@ -175,18 +196,12 @@ public final class StudyActivity extends Activity {
         @JavascriptInterface public void setTheme(String theme) {
             if (theme == null || theme.equals(appliedTheme)) return;
             appliedTheme = theme;
-            final int paper;
-            switch (theme) {
-                case "warm": paper = 0xfffff7e3; break;
-                case "light": paper = 0xfffbfbf8; break;
-                case "green": paper = 0xfff2f6ef; break;
-                case "blue": paper = 0xfff1f5f8; break;
-                case "dark": paper = 0xff18191b; break;
-                default: return;
-            }
+            getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("theme", theme).apply();
+            final int bg = themeBgColor(theme);
             runOnUiThread(() -> {
-                layout.setBackgroundColor(paper);
-                web.setBackgroundColor(paper);
+                layout.setBackgroundColor(bg);
+                web.setBackgroundColor(bg);
+                if (importer != null) importer.setBackgroundColor(bg);
                 int darkIcons = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
                     (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
                 getWindow().getDecorView().setSystemUiVisibility(theme.equals("dark") ? 0 : darkIcons);

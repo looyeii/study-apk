@@ -1,25 +1,23 @@
 """Package the Medical English review course into Android APK assets with a mobile-first UI."""
 
-import os
 from pathlib import Path
 
-SCRIPTS_DIR = Path(__file__).resolve().parent
-WEB_DIR = SCRIPTS_DIR.parent / "web"
-MEDENGLISH_DATA_DIR = Path(os.environ.get("COURSE_MEDENGLISH_DIR", str(SCRIPTS_DIR.parent / "course-data" / "medenglish")))
+WORK = Path(__file__).resolve().parent
+WINDOWS_MEDENGLISH = WORK.parents[2] / "windows尝试" / "app" / "renderer" / "medenglish"
 
 
 def package_medenglish(folder, checklist_mark, class_mark, tabs):
     folder.mkdir(parents=True, exist_ok=True)
-    data_src = MEDENGLISH_DATA_DIR / "data.json"
+    data_src = WINDOWS_MEDENGLISH / "data.json"
     if not data_src.is_file():
-        raise FileNotFoundError(f"Missing Medical English data asset (set COURSE_MEDENGLISH_DIR): {data_src}")
+        raise FileNotFoundError(f"Missing Medical English data asset: {data_src}")
     (folder / "data.json").write_bytes(data_src.read_bytes())
 
-    mobile_js = WEB_DIR / "medenglish_mobile.js"
+    mobile_js = WORK / "medenglish_mobile.js"
     if not mobile_js.is_file():
         raise FileNotFoundError(f"Missing Android mobile script: {mobile_js}")
     (folder / "english.js").write_bytes(mobile_js.read_bytes())
-    (folder / "english.css").write_bytes((WEB_DIR / "medenglish.css").read_bytes())
+    (folder / "english.css").write_bytes((WORK / "medenglish.css").read_bytes())
 
     checklist_doc = f"""<!doctype html>
 <html lang="zh-CN">
@@ -95,7 +93,7 @@ def package_medenglish(folder, checklist_mark, class_mark, tabs):
     </div>
   </header>
   <main>
-    <p id="load-status" role="status">正在载入复习资料…</p>
+    <p id="load-status" role="status" hidden>正在载入复习资料…</p>
     <div id="m-workspace" hidden>
       <div class="m-sticky-header">
         <nav class="m-segmented" id="m-tabs" aria-label="复习模块">
