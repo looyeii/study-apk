@@ -279,29 +279,45 @@ def build(stage, *, output_path=OUTPUT):
     run(tools_dir / f"aapt2{exe}", "link", "-I", platform_jar, "--manifest", manifest, "-o", unsigned, resources)
 
     # Compile all Java sources -> DEX
+    ort_aar = WEB_DIR / "vendor" / "onnxruntime-android" / "onnxruntime-android-1.31.1.aar"
+    if not ort_aar.is_file():
+        raise FileNotFoundError(f"Missing ONNX Runtime Android AAR: {ort_aar}")
+    ort_jar = stage / "onnxruntime-android-classes.jar"
+    with ZipFile(ort_aar) as aar:
+        ort_jar.write_bytes(aar.read("classes.jar"))
     classes, dex = stage / "classes", stage / "dex"
     classes.mkdir()
     dex.mkdir()
+    javac_cp = f"{platform_jar}{os.pathsep}{ort_jar}"
     java_sources = sorted(JAVA_SRC_DIR.glob("*.java")) + [stage / "PackIndex.java"]
     run(java_bin / f"javac{exe}", "-encoding", "UTF-8", "--release", "8",
-        "-classpath", platform_jar, "-d", classes, *java_sources)
+        "-classpath", javac_cp, "-d", classes, *java_sources)
 
     compiled = stage / "classes.jar"
     with ZipFile(compiled, "w", ZIP_DEFLATED) as archive:
         for file in sorted(classes.rglob("*.class")):
             archive.write(file, file.relative_to(classes))
     run(java_bin / f"java{exe}", "-cp", tools_dir / "lib" / "d8.jar", "com.android.tools.r8.D8",
-        "--min-api", "24", "--lib", platform_jar, "--output", dex, compiled)
+        "--min-api", "24", "--lib", platform_jar, "--output", dex, compiled, ort_jar)
 
     # Pack DEX, prebuilt native JNI libs, and web assets
     packed = {f"assets/{f.relative_to(assets).as_posix()}": f for f in assets.rglob("*") if f.is_file()}
     with ZipFile(unsigned, "a", ZIP_DEFLATED) as archive:
-        archive.write(dex / "classes.dex", "classes.dex")
+        for dex_file in sorted(dex.glob("classes*.dex")):
+            archive.write(dex_file, dex_file.name)
         for abi in ("arm64-v8a", "x86_64", "armeabi-v7a", "x86"):
             abi_dir = NATIVE_PREBUILT_DIR / abi
             if abi_dir.is_dir():
                 for lib in sorted(abi_dir.glob("*.so")):
                     archive.write(lib, f"lib/{abi}/{lib.name}")
+        with ZipFile(ort_aar) as aar:
+            for abi in ("arm64-v8a", "x86_64"):
+                for so_name in ("libonnxruntime.so", "libonnxruntime4j_jni.so"):
+                    archive.writestr(
+                        f"lib/{abi}/{so_name}",
+                        aar.read(f"jni/{abi}/{so_name}"),
+                        compress_type=ZIP_DEFLATED,
+                    )
         for name, file in sorted(packed.items()):
             archive.write(file, name)
 

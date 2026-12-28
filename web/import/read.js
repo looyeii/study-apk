@@ -1,12 +1,168 @@
 'use strict';
+// Android NativeOCR bridge (binary ORT1 over 127.0.0.1 loopback with Bearer token).
+// Matches Windows preload.js window.NativeOCR API: { open, run, runTensors, close }.
+(function installAndroidNativeOCR(){
+ if(typeof window==='undefined'||window.NativeOCR||!window.AndroidNativeOCR)return;
+ const sessions=new Map();
+ const encoder=new TextEncoder(),decoder=new TextDecoder();
+ function toTypedArray(type,data){
+  switch(type){
+   case 'float32':return data instanceof Float32Array?data:Float32Array.from(data);
+   case 'int64':
+    if(data instanceof BigInt64Array)return data;
+    return BigInt64Array.from(data,v=>BigInt(v));
+   case 'int32':return data instanceof Int32Array?data:Int32Array.from(data);
+   case 'uint8':case 'int8':case 'bool':return data instanceof Uint8Array?data:Uint8Array.from(data);
+   default:throw Error('不支持的 Tensor 类型: '+type);
+  }
+ }
+ function encodeOrt1(model,feeds,requestedOutputs){
+  let payloadLen=0;
+  const metaInputs=[],chunks=[];
+  for(const [name,spec] of Object.entries(feeds||{})){
+   const type=spec.type||'float32';
+   const view=toTypedArray(type,spec.data);
+   const bytes=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
+   const offset=(payloadLen+7)&~7;
+   payloadLen=offset+bytes.byteLength;
+   metaInputs.push({name,type,dims:Array.from(spec.dims,Number),byteOffset:offset,byteLength:bytes.byteLength});
+   chunks.push({offset,bytes});
+  }
+  const headerRaw=encoder.encode(JSON.stringify({model,inputs:metaInputs,outputs:Array.isArray(requestedOutputs)?requestedOutputs:[]}));
+  const pad=(8-((8+headerRaw.length)&7))&7;
+  const paddedLen=headerRaw.length+pad;
+  const frame=new Uint8Array(8+paddedLen+payloadLen);
+  frame[0]=0x4f;frame[1]=0x52;frame[2]=0x54;frame[3]=0x31; // "ORT1"
+  new DataView(frame.buffer).setUint32(4,paddedLen,true);
+  frame.set(headerRaw,8);
+  for(let i=0;i<pad;i++)frame[8+headerRaw.length+i]=0x20;
+  const base=8+paddedLen;
+  for(const c of chunks)frame.set(c.bytes,base+c.offset);
+  return frame;
+ }
+ function decodeOrt1(ab){
+  if(!ab||ab.byteLength<8)throw Error('原生推理响应过短');
+  const bytes=new Uint8Array(ab);
+  if(bytes[0]!==0x4f||bytes[1]!==0x52||bytes[2]!==0x54||bytes[3]!==0x31)throw Error('原生推理帧头无效');
+  const headerLen=new DataView(ab).getUint32(4,true);
+  if(8+headerLen>ab.byteLength)throw Error('原生推理头长度无效');
+  const header=JSON.parse(decoder.decode(new Uint8Array(ab,8,headerLen)));
+  const base=8+headerLen;
+  const outputs={};
+  for(const o of (header.outputs||[])){
+   const slice=ab.slice(base+o.byteOffset,base+o.byteOffset+o.byteLength);
+   let data;
+   switch(o.type){
+    case 'float32':data=new Float32Array(slice);break;
+    case 'int64':data=new BigInt64Array(slice);break;
+    case 'int32':data=new Int32Array(slice);break;
+    default:data=new Uint8Array(slice);break;
+   }
+   outputs[o.name]={type:o.type,dims:o.dims,data};
+  }
+  return {backend:header.backend,threads:header.threads,outputs};
+ }
+ async function runTensors(id,model,feeds,options){
+  const s=sessions.get(id);
+  if(!s)throw Error('原生推理会话未打开');
+  const body=encodeOrt1(model,feeds,options?.outputs);
+  const res=await fetch(s.url+'/run',{
+   method:'POST',
+   targetAddressSpace:'loopback',
+   headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/octet-stream'},
+   body
+  });
+  if(!res.ok){
+   let detail='';
+   try{const j=await res.json();detail=j.error||'';}catch{try{detail=await res.text();}catch{}}
+   throw Error(detail||('原生推理失败 HTTP '+res.status));
+  }
+  const decoded=decodeOrt1(await res.arrayBuffer());
+  s.backend=decoded.backend||s.backend;
+  s.threads=decoded.threads||s.threads;
+  return decoded;
+ }
+ window.NativeOCR={
+  info(){try{return JSON.parse(window.AndroidNativeOCR.info());}catch{return {supported:false};}},
+  async open(options){
+   const raw=window.AndroidNativeOCR.open(JSON.stringify(options||{}));
+   const info=JSON.parse(raw);
+   if(!info||!info.ok)throw Error(info?.error||'原生推理初始化失败');
+   const health=await fetch(info.url+'/health',{targetAddressSpace:'loopback',headers:{Authorization:'Bearer '+info.token}});
+   if(!health.ok)throw Error('原生回环通道自检失败 HTTP '+health.status);
+   const h=await health.json();
+   if(!h?.ok)throw Error('原生回环通道不可用');
+   sessions.set(info.id,{url:info.url,token:info.token,backend:h.backend||info.backend,threads:h.threads||info.threads});
+   return {id:info.id,backend:h.backend||info.backend,threads:h.threads||info.threads,abi:info.abi,protocol:2};
+  },
+  async run(id,model,input,dims){
+   if(input&&typeof input==='object'&&!(input instanceof Float32Array)&&!ArrayBuffer.isView(input)){
+    return runTensors(id,model,input,dims);
+   }
+   const res=await runTensors(id,model,{__first__:{type:'float32',dims,data:input}});
+   const first=Object.values(res.outputs)[0];
+   if(!first)throw Error('模型未返回输出');
+   return {data:first.data,dims:first.dims,backend:res.backend,threads:res.threads};
+  },
+  runTensors,
+  async close(id){
+   sessions.delete(id);
+   try{window.AndroidNativeOCR.close(id||'');}catch{}
+  }
+ };
+})();
+
+// Pre-contrast 2x2 color & highlight grid extracted from original RGB image before contrast stretching.
+// Returns null for pure monochrome pages (zero extra memory / zero overhead).
+function extractColorGrid({data,width,height}){
+ let hits=0;
+ for(let i=0;i<data.length;i+=64){
+  const r=data[i],g=data[i+1],b=data[i+2];
+  const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b),ch=mx-mn;
+  if(ch<38)continue;
+  const luma=(r+2*g+b)>>2;
+  if((luma<165&&ch>=50&&ch*100>=mx*32)||(luma>=165&&mx>=185&&ch>=38)){
+   if(++hits>=4)break;
+  }
+ }
+ if(hits<4)return null;
+ const gw=(width+1)>>1,gh=(height+1)>>1;
+ const grid=new Uint8Array(gw*gh*2);
+ for(let gy=0;gy<gh;gy++){
+  const y0=gy<<1,y1=y0+1<height?y0+1:y0;
+  const rOff0=y0*width*4,rOff1=y1*width*4,gRow=gy*gw*2;
+  for(let gx=0;gx<gw;gx++){
+   const x0=gx<<1,x1=x0+1<width?x0+1:x0;
+   let ci=0,hl=0,dk=0;
+   const offs=[rOff0+x0*4,rOff0+x1*4,rOff1+x0*4,rOff1+x1*4];
+   for(let k=0;k<4;k++){
+    const o=offs[k],r=data[o],g=data[o+1],b=data[o+2];
+    const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b),ch=mx-mn;
+    const luma=(r+2*g+b)>>2;
+    if(luma<175)dk++;
+    if(ch>=50&&luma<165&&ch*100>=mx*32)ci++;
+    else if(ch>=38&&luma>=165&&mx>=185)hl++;
+   }
+   const gi=gRow+gx*2;
+   grid[gi]=(ci&0x0f)|((hl&0x0f)<<4);
+   grid[gi+1]=dk;
+  }
+ }
+ return {width:gw,height:gh,data:grid};
+}
+
 // Only bundled scripts, CMaps and language files are used. One worker per import.
 async function readDocument(file, status, range='', force=false, vision=null, cloud=false, progress=()=>{}) {
-  let worker, pdf;
+  let worker, pdf, nativeSession;
   const urls=[], pages=[];
   async function asset(name){
     const res=await fetch('/import/paddle/'+name);
     if(!res.ok)throw Error('离线识别组件无法打开。');
     return res.arrayBuffer();
+  }
+  async function optionalAsset(name){
+    const res=await fetch('/import/paddle/'+name);
+    return res.ok?res.arrayBuffer():null;
   }
   async function scriptURL(name){
     const url=URL.createObjectURL(new Blob([await asset(name)],{type:'application/javascript'}));
@@ -15,26 +171,71 @@ async function readDocument(file, status, range='', force=false, vision=null, cl
   function send(data,transfer){
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>fail('识别超时'),180000);
-      const fail=e=>{clearTimeout(timer);reject(Error('离线 OCR 运行失败，请更新 Android 系统 WebView 或缩小图片。 '+e))};
+      const fail=e=>{clearTimeout(timer);reject(Error('离线 OCR 运行失败，请检查设备内存或缩小图片。 '+e))};
       worker.onerror=e=>fail(e.message);
-      worker.onmessage=e=>{clearTimeout(timer);e.data.error?fail(e.data.error):resolve(e.data)};
+      worker.onmessage=async e=>{
+        if(e.data.native){
+          const {id,model,input,dims,feeds,outputs}=e.data;
+          try{
+            if(feeds){
+              const result=await window.NativeOCR.runTensors(nativeSession.id,model,feeds,{outputs});
+              const transfers=[];
+              for(const v of Object.values(result.outputs||{}))if(v?.data?.buffer)transfers.push(v.data.buffer);
+              worker.postMessage({...result,nativeReply:true,id},transfers);
+            }else{
+              const result=await window.NativeOCR.run(nativeSession.id,model,input,dims);
+              worker.postMessage({...result,nativeReply:true,id},[result.data.buffer]);
+            }
+          }catch(error){
+            worker.postMessage({nativeReply:true,id,error:error.message});
+          }
+          return;
+        }
+        clearTimeout(timer);e.data.error?fail(e.data.error):resolve(e.data);
+      };
       worker.postMessage(data,transfer);
     });
   }
   async function recognize(canvas,top,bottom){
     if(!worker){
       worker=new Worker(await scriptURL('enhanced.js'));
-      const binary=await asset('ort-wasm-simd-threaded.wasm');
-      const det=await asset('det.onnx'),rec=await asset('rec.onnx');
       const medical=JSON.parse(new TextDecoder().decode(await asset('medical.json')));
       const keys=new TextDecoder().decode(await asset('v5keys.txt'));
-      const transfer=[binary,det,rec];
-      await send({medical,lib:await scriptURL('ort.wasm.min.js'),module:await scriptURL('ort-wasm-simd-threaded.js'),
-        keys,binary,det,rec},transfer);
+      let nativeError=null;
+      if(window.NativeOCR){
+        const nnapi=localStorage.getItem('android-ocr-nnapi')==='1';
+        try{nativeSession=await window.NativeOCR.open({backend:'auto',nnapi});}
+        catch(err){nativeError=err;}
+      }
+      if(nativeSession){
+        await send({medical,keys,nativeBackend:nativeSession.backend,threads:nativeSession.threads});
+      }else{
+        const binary=await optionalAsset('ort-wasm-simd-threaded.wasm');
+        if(!binary){
+          throw Error(nativeError?.message||'当前设备不支持原生离线识别（需 64 位 Android 设备），请切换云端识别。');
+        }
+        const det=await asset('det.onnx'),rec=await asset('rec.onnx');
+        const transfer=[binary,det,rec];
+        await send({medical,lib:await scriptURL('ort.wasm.min.js'),module:await scriptURL('ort-wasm-simd-threaded.js'),
+          keys,binary,det,rec},transfer);
+      }
     }
     const image=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
+    const colorGrid=extractColorGrid(image);
     improveScanContrast(image);
-    const result=await send({image,top,bottom},[image.data.buffer]);
+    const transfers=[image.data.buffer];
+    if(colorGrid)transfers.push(colorGrid.data.buffer);
+    const result=await send({image,colorGrid,top,bottom},transfers);
+    const backendEl=document.querySelector('#ocrBackendStatus');
+    if(backendEl&&result.backend){
+      const label={
+        xnnpack:'原生 XNNPACK · '+(result.threads||2)+' 线程 (PP-OCRv5)',
+        cpu:'原生 CPU · '+(result.threads||2)+' 线程 (PP-OCRv5)',
+        nnapi:'原生 NNAPI · '+(result.threads||2)+' 线程 (PP-OCRv5)',
+        wasm:'WebAssembly 回退 (PP-OCRv5)'
+      }[result.backend]||result.backend;
+      backendEl.textContent='OCR 后端：'+label;
+    }
     return result.text;
   }
   async function scan(canvas,label,lastPage=true,report=()=>{}){
@@ -148,6 +349,7 @@ async function readDocument(file, status, range='', force=false, vision=null, cl
     return pages;
   }finally{
     if(worker)await worker.terminate();
+    if(nativeSession&&window.NativeOCR)await window.NativeOCR.close(nativeSession.id).catch(()=>{});
     urls.forEach(url=>URL.revokeObjectURL(url));
     if(pdf)await pdf.destroy();
   }

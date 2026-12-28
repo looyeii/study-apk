@@ -40,6 +40,7 @@ public final class StudyActivity extends Activity {
     private PocketWindow pocket;
     private PocketSync bankSync;
     private OfflineAI offline;
+    private NativeOCR nativeOcr;
     private CloudImport cloud;
     private WebView importer;
     private ImportRuntime importRuntime;
@@ -50,6 +51,7 @@ public final class StudyActivity extends Activity {
             importBanks=new BankTransfer(this,importer);
             bankSync.attach(importer);
             offline=new OfflineAI(this,importer);
+            nativeOcr=new NativeOCR(this,importer);
             cloud=new CloudImport(this,importer);
             importRuntime=new ImportRuntime(this,importer);
             importer.loadUrl(BASE+"local.html");
@@ -90,6 +92,7 @@ public final class StudyActivity extends Activity {
         if(importRuntime!=null)importRuntime.close();
         if (cloud != null) cloud.close();
         if (importer != null) {layout.removeView(importer);importer.destroy();}
+        if (nativeOcr != null) nativeOcr.close();
         if (offline != null) offline.close();
         if (updates != null) updates.close();
         super.onDestroy();
@@ -261,6 +264,7 @@ public final class StudyActivity extends Activity {
 
     private final class StudyClient extends WebViewClient {
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            if (nativeOcr != null && nativeOcr.isLoopbackRequest(request.getUrl())) return null;
             String file = assetPath(request.getUrl());
             if (file != null) {
                 try {
