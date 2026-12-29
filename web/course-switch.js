@@ -263,42 +263,125 @@
         syncFavButton(favBtn, favs, qid);
       });
 
-      const origRender = render;
-      render = function() {
-        if (favMode) {
-          const pool = allData.filter(q => favSessionIds.has(q.id));
-          DATA.length = 0;
-          for (let i = 0; i < pool.length; i++) DATA.push(pool[i]);
-          try {
-            origRender();
-          } finally {
-            DATA.length = 0;
-            for (let i = 0; i < allData.length; i++) DATA.push(allData[i]);
-          }
-          const backLink = document.querySelector('.practice-scope > a');
-          if (backLink) {
-            backLink.textContent = '‹ 收藏集';
-            backLink.href = '生理学题库.html?fav=1&map=1';
-          }
-          const ctxEl = document.getElementById('context');
-          if (ctxEl) {
-            const chObj = CHAPTERS.find(c => c.id === chapter);
-            const label = chObj ? '收藏 · ' + chObj.title : '收藏集';
-            ctxEl.textContent = shuffleMode ? '乱序 · ' + label : label;
-          }
-          if (!list.length) {
-            const qBox = document.getElementById('questions');
-            if (qBox) qBox.innerHTML = '<p class="empty">当前范围没有收藏题目。</p>';
-          }
-        } else {
-          origRender();
-          if (shuffleMode) {
-            const ctxEl = document.getElementById('context');
-            if (ctxEl && !ctxEl.textContent.startsWith('乱序')) {
-              ctxEl.textContent = '乱序 · ' + ctxEl.textContent;
+      const physCleared = typeof clearedInSession !== 'undefined' ? clearedInSession : new Set();
+      const realIsWrong = typeof isWrongQuestion === 'function' ? isWrongQuestion : () => false;
+
+      function syncPhysKeepButton(card, q) {
+        if (!card || !q) return;
+        card.querySelectorAll('[data-practice-action="remove"]').forEach(el => el.remove());
+        const header = card.querySelector(':scope > header');
+        let btn = card.querySelector('[data-mobile-keep-wrong]');
+        if (!btn && header) {
+          let actions = header.querySelector('.q-head-actions');
+          if (!actions) {
+            actions = document.createElement('div');
+            actions.className = 'q-head-actions';
+            const check = header.querySelector('.check');
+            if (check) {
+              header.insertBefore(actions, check);
+              actions.appendChild(check);
+            } else {
+              header.appendChild(actions);
             }
           }
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'keep-wrong-btn';
+          btn.dataset.mobileKeepWrong = '1';
+          btn.hidden = true;
+          actions.prepend(btn);
         }
+        if (!btn) return;
+        const isRecite = typeof reciteMode !== 'undefined' && reciteMode;
+        const attempt = isRecite ? null : (hideReview(q) || (showingWrong() && retrying.has(q.id)) ? null : savedAttempt(q));
+        const verdict = attempt ? attemptVerdict(attempt, answerIndexes(q)) : null;
+        const visible = !isRecite && verdict === true && (physCleared.has(q.id) || (showingWrong() && reviewedInSession.has(q.id)));
+        const kept = realIsWrong(q);
+        btn.hidden = !visible;
+        btn.classList.toggle('is-kept', kept);
+        btn.setAttribute('aria-pressed', kept ? 'true' : 'false');
+        btn.textContent = kept ? '✓ 已保留错题' : '保留错题';
+        btn.title = kept ? '已保留在错题集中，点击取消保留' : '答对已默认移出错题集，点击可保留';
+      }
+
+      if (typeof setCompleted === 'function') {
+        const origSetCompleted = setCompleted;
+        setCompleted = function(card, value) {
+          const id = card?.id;
+          const question = id ? questionById.get(id) : null;
+          const wasWrong = question ? realIsWrong(question) : false;
+          const verdict = Array.isArray(value) && question ? attemptVerdict(value, answerIndexes(question)) : null;
+          origSetCompleted(card, value);
+          if (question && Array.isArray(value)) {
+            if (verdict === true && (wasWrong || showingWrong())) {
+              done[id] = { revision: question.option_revision || 0, indexes: value, wrong: false };
+              physCleared.add(id);
+              if (showingWrong()) reviewedInSession.add(id);
+              saveProgress();
+            } else if (verdict === false) {
+              physCleared.delete(id);
+            }
+          } else if (id && !value) {
+            physCleared.delete(id);
+          }
+          if (question) syncPhysKeepButton(card, question);
+          if (typeof updateCount === 'function') updateCount();
+        };
+      }
+
+      if (typeof refreshPractice === 'function') {
+        const origRefreshPractice = refreshPractice;
+        refreshPractice = function(card, question) {
+          origRefreshPractice(card, question);
+          syncPhysKeepButton(card, question);
+        };
+      }
+
+      const origRender = render;
+      render = function() {
+        isWrongQuestion = q => realIsWrong(q) || reviewedInSession.has(q.id);
+        try {
+          if (favMode) {
+            const pool = allData.filter(q => favSessionIds.has(q.id));
+            DATA.length = 0;
+            for (let i = 0; i < pool.length; i++) DATA.push(pool[i]);
+            try {
+              origRender();
+            } finally {
+              DATA.length = 0;
+              for (let i = 0; i < allData.length; i++) DATA.push(allData[i]);
+            }
+            const backLink = document.querySelector('.practice-scope > a');
+            if (backLink) {
+              backLink.textContent = '‹ 收藏集';
+              backLink.href = '生理学题库.html?fav=1&map=1';
+            }
+            const ctxEl = document.getElementById('context');
+            if (ctxEl) {
+              const chObj = CHAPTERS.find(c => c.id === chapter);
+              const label = chObj ? '收藏 · ' + chObj.title : '收藏集';
+              ctxEl.textContent = shuffleMode ? '乱序 · ' + label : label;
+            }
+            if (!list.length) {
+              const qBox = document.getElementById('questions');
+              if (qBox) qBox.innerHTML = '<p class="empty">当前范围没有收藏题目。</p>';
+            }
+          } else {
+            origRender();
+            if (shuffleMode) {
+              const ctxEl = document.getElementById('context');
+              if (ctxEl && !ctxEl.textContent.startsWith('乱序')) {
+                ctxEl.textContent = '乱序 · ' + ctxEl.textContent;
+              }
+            }
+          }
+        } finally {
+          isWrongQuestion = realIsWrong;
+        }
+        document.querySelectorAll('#questions .q').forEach(card => {
+          const q = questionById.get(card.id);
+          if (q) syncPhysKeepButton(card, q);
+        });
         updateButton();
       };
 
@@ -307,22 +390,76 @@
         page = 0;
         render();
       } else {
+        document.querySelectorAll('#questions .q').forEach(card => {
+          const q = questionById.get(card.id);
+          if (q) syncPhysKeepButton(card, q);
+        });
         updateButton();
       }
 
       // WebView may rebuild the practice page when returning from a checklist.
+      const returnKey = 'course-return-q:' + location.pathname + location.search;
+      const isBackForward = (() => {
+        try {
+          const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+          return nav ? nav.type === 'back_forward' : false;
+        } catch { return false; }
+      })();
       const questions = document.getElementById('questions');
       if (questions) {
         questions.addEventListener('click', event => {
+          const keepBtn = event.target.closest('[data-mobile-keep-wrong]');
+          if (keepBtn) {
+            const card = keepBtn.closest('.q');
+            const q = card ? questionById.get(card.id) : null;
+            if (!q) return;
+            const nextWrong = !realIsWrong(q);
+            const attempt = savedAttempt(q);
+            done[card.id] = { revision: q.option_revision || 0, indexes: attempt || [], wrong: nextWrong };
+            if (showingWrong()) reviewedInSession.add(card.id);
+            physCleared.add(card.id);
+            saveProgress();
+            syncPhysKeepButton(card, q);
+            if (typeof updateCount === 'function') updateCount();
+            return;
+          }
           const tag = event.target.closest('.tags a');
-          if (tag) history.replaceState({ ...history.state, returnQuestion: tag.closest('.q').id }, '');
+          const card = tag?.closest('.q');
+          if (!card) return;
+          const payload = {
+            returnQuestion: card.id,
+            returnPage: typeof page === 'number' ? page : 0,
+            returnReviewed: typeof reviewedInSession !== 'undefined' ? [...reviewedInSession] : [],
+            returnCleared: [...physCleared]
+          };
+          try { history.replaceState({ ...history.state, ...payload }, ''); } catch {}
+          try { sessionStorage.setItem(returnKey, JSON.stringify({ ...payload, ts: Date.now() })); } catch {}
         });
       }
-      const saved = history.state?.returnQuestion;
-      if (saved) {
-        const position = list.findIndex(question => question.id === saved);
+      let ctx = history.state?.returnQuestion ? history.state : null;
+      if (!ctx && isBackForward) {
+        try {
+          const parsed = JSON.parse(sessionStorage.getItem(returnKey) || 'null');
+          if (parsed && parsed.returnQuestion && Date.now() - (parsed.ts || 0) < 30 * 60 * 1000) ctx = parsed;
+        } catch {}
+      }
+      if (ctx?.returnQuestion) {
+        try { sessionStorage.removeItem(returnKey); } catch {}
+        let restoredSession = false;
+        if (typeof reviewedInSession !== 'undefined' && Array.isArray(ctx.returnReviewed)) {
+          for (const id of ctx.returnReviewed) reviewedInSession.add(id);
+          if (ctx.returnReviewed.length) restoredSession = true;
+        }
+        if (Array.isArray(ctx.returnCleared)) {
+          for (const id of ctx.returnCleared) physCleared.add(id);
+        }
+        if (restoredSession) render();
+        const position = list.findIndex(question => question.id === ctx.returnQuestion);
         if (position >= 0 && position !== page) {
           page = position;
+          render();
+        } else if (position < 0 && typeof ctx.returnPage === 'number' && list.length) {
+          page = Math.max(0, Math.min(ctx.returnPage, list.length - 1));
           render();
         }
       }
@@ -442,14 +579,119 @@
         syncFavButton(favBtn, favs, qid);
       });
 
-      if (favMode || shuffleMode) {
-        if (favMode) document.title = '医学心理学收藏集';
-        const origVisible = visible;
-        visible = function() {
-          let results = origVisible();
-          if (favMode) results = results.filter(q => favSessionIds.has(q.id));
-          if (shuffleMode) results = results.slice().sort((a, b) => (shuffleRank.get(a.id) ?? 0) - (shuffleRank.get(b.id) ?? 0));
-          return results;
+      const mpReviewed = typeof reviewedInSession !== 'undefined' ? reviewedInSession : new Set();
+      const mpCleared = typeof clearedInSession !== 'undefined' ? clearedInSession : new Set();
+      const realIsMistake = typeof isMistake === 'function' ? isMistake : () => false;
+      const selfMarkBefore = new Map();
+
+      function syncMpKeepButton(article, q, answeredCorrect) {
+        if (!article || !q) return;
+        article.querySelectorAll('[data-remove-mistake]').forEach(el => { el.hidden = true; });
+        const header = article.querySelector(':scope > header.head');
+        let btn = article.querySelector('[data-mobile-keep-mistake]');
+        if (!btn && header) {
+          let actions = header.querySelector('.q-head-actions');
+          if (!actions) {
+            actions = document.createElement('div');
+            actions.className = 'q-head-actions';
+            const tail = header.querySelector('.completed-label, label');
+            if (tail) {
+              header.insertBefore(actions, tail);
+              actions.appendChild(tail);
+            } else {
+              header.appendChild(actions);
+            }
+          }
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'keep-wrong-btn';
+          btn.dataset.mobileKeepMistake = '1';
+          btn.hidden = true;
+          actions.prepend(btn);
+        }
+        if (!btn) return;
+        const isRecite = typeof reciteMode !== 'undefined' && reciteMode;
+        const show = !isRecite && answeredCorrect && (mpCleared.has(q.id) || (mistakesOnly && mpReviewed.has(q.id)));
+        const kept = realIsMistake(q);
+        btn.hidden = !show;
+        btn.classList.toggle('is-kept', kept);
+        btn.setAttribute('aria-pressed', kept ? 'true' : 'false');
+        btn.textContent = kept ? '✓ 已保留错题' : '保留错题';
+        btn.title = kept ? '已保留在错题集中，点击取消保留' : '答对已默认移出错题集，点击可保留';
+      }
+
+      if (favMode) document.title = '医学心理学收藏集';
+      const origVisible = visible;
+      visible = function() {
+        isMistake = q => realIsMistake(q) || mpReviewed.has(q.id);
+        let results;
+        try {
+          results = origVisible();
+        } finally {
+          isMistake = realIsMistake;
+        }
+        if (favMode) results = results.filter(q => favSessionIds.has(q.id));
+        if (shuffleMode) results = results.slice().sort((a, b) => (shuffleRank.get(a.id) ?? 0) - (shuffleRank.get(b.id) ?? 0));
+        return results;
+      };
+
+      if (typeof grade === 'function') {
+        const origGrade = grade;
+        grade = function(article, q, selection) {
+          const wasMistake = realIsMistake(q);
+          const correct = isCorrect(q, selection);
+          origGrade(article, q, selection);
+          if (mistakesOnly) {
+            mpReviewed.add(q.id);
+            if (correct) {
+              saveProgress(q, { selection: mainAttempt(q) || selection, outcome: done[q.id]?.outcome, mistake: false });
+              mpCleared.add(q.id);
+            } else {
+              if (!wasMistake) saveProgress(q, { selection: mainAttempt(q) || selection, outcome: done[q.id]?.outcome, mistake: true });
+              mpCleared.delete(q.id);
+            }
+          } else {
+            if (correct && wasMistake) mpCleared.add(q.id);
+            else if (!correct) mpCleared.delete(q.id);
+          }
+          syncMpKeepButton(article, q, correct);
+          if (typeof updateStatus === 'function') updateStatus();
+        };
+      }
+
+      if (typeof updateChoices === 'function') {
+        const origUpdateChoices = updateChoices;
+        updateChoices = function(article, q) {
+          origUpdateChoices(article, q);
+          const attempt = attemptFor(q);
+          syncMpKeepButton(article, q, Boolean(attempt && isCorrect(q, attempt)));
+        };
+      }
+
+      if (typeof updateSelfMark === 'function') {
+        const origUpdateSelfMark = updateSelfMark;
+        updateSelfMark = function(article, q) {
+          origUpdateSelfMark(article, q);
+          const outcome = mistakesOnly ? reviews.get(q.id) : done[q.id]?.outcome;
+          if (selfMarkBefore.has(q.id)) {
+            const wasMistake = selfMarkBefore.get(q.id);
+            selfMarkBefore.delete(q.id);
+            if (mistakesOnly) {
+              mpReviewed.add(q.id);
+              if (outcome === 'correct') {
+                saveProgress(q, { selection: mainAttempt(q), outcome: done[q.id]?.outcome, mistake: false });
+                mpCleared.add(q.id);
+              } else {
+                if (!wasMistake) saveProgress(q, { selection: mainAttempt(q), outcome: done[q.id]?.outcome, mistake: true });
+                mpCleared.delete(q.id);
+              }
+            } else {
+              if (outcome === 'correct' && wasMistake) mpCleared.add(q.id);
+              else if (outcome === 'wrong') mpCleared.delete(q.id);
+            }
+            if (typeof updateStatus === 'function') updateStatus();
+          }
+          syncMpKeepButton(article, q, outcome === 'correct');
         };
       }
 
@@ -473,6 +715,80 @@
       };
 
       if (favMode || shuffleMode) page = 0;
+
+      // Return to the exact question (including wrong-question review) after opening a checklist knowledge point.
+      const mpReturnKey = 'course-return-q:' + location.pathname + location.search;
+      const mpBackForward = (() => {
+        try {
+          const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+          return nav ? nav.type === 'back_forward' : false;
+        } catch { return false; }
+      })();
+      if (root) {
+        root.addEventListener('click', event => {
+          const selfBtn = event.target.closest('[data-self-mark]');
+          if (selfBtn) {
+            const card = selfBtn.closest('.q');
+            const q = card ? byId[card.id] : null;
+            if (q) selfMarkBefore.set(q.id, realIsMistake(q));
+          }
+        }, true);
+
+        root.addEventListener('click', event => {
+          const keepBtn = event.target.closest('[data-mobile-keep-mistake]');
+          if (keepBtn) {
+            const card = keepBtn.closest('.q');
+            const q = card ? byId[card.id] : null;
+            if (!q) return;
+            const nextMistake = !realIsMistake(q);
+            saveProgress(q, { selection: mainAttempt(q), outcome: done[q.id]?.outcome, mistake: nextMistake });
+            if (mistakesOnly) mpReviewed.add(q.id);
+            mpCleared.add(q.id);
+            syncMpKeepButton(card, q, true);
+            if (typeof updateStatus === 'function') updateStatus();
+            return;
+          }
+          const link = event.target.closest('.topic-links a, .topic-jump-chip, .qsource a[href*="checklist.html"]');
+          const card = link?.closest('.q');
+          if (!card) return;
+          const payload = {
+            returnQuestion: card.id,
+            returnPage: typeof page === 'number' ? page : 0,
+            returnReviewed: [...mpReviewed],
+            returnCleared: [...mpCleared],
+            returnReviews: typeof reviews !== 'undefined' ? [...reviews.entries()] : []
+          };
+          try { history.replaceState({ ...history.state, ...payload }, ''); } catch {}
+          try { sessionStorage.setItem(mpReturnKey, JSON.stringify({ ...payload, ts: Date.now() })); } catch {}
+        });
+      }
+      let mpCtx = history.state?.returnQuestion ? history.state : null;
+      if (!mpCtx && mpBackForward) {
+        try {
+          const parsed = JSON.parse(sessionStorage.getItem(mpReturnKey) || 'null');
+          if (parsed && parsed.returnQuestion && Date.now() - (parsed.ts || 0) < 30 * 60 * 1000) mpCtx = parsed;
+        } catch {}
+      }
+      if (mpCtx?.returnQuestion) {
+        try { sessionStorage.removeItem(mpReturnKey); } catch {}
+        if (Array.isArray(mpCtx.returnReviewed)) {
+          for (const id of mpCtx.returnReviewed) mpReviewed.add(id);
+        }
+        if (Array.isArray(mpCtx.returnCleared)) {
+          for (const id of mpCtx.returnCleared) mpCleared.add(id);
+        }
+        if (typeof reviews !== 'undefined' && Array.isArray(mpCtx.returnReviews)) {
+          for (const [k, v] of mpCtx.returnReviews) reviews.set(k, v);
+        }
+        const filtered = visible();
+        const pageSize = typeof size === 'number' && size > 0 ? size : 1;
+        const pos = filtered.findIndex(q => q.id === mpCtx.returnQuestion);
+        if (pos >= 0) page = Math.floor(pos / pageSize);
+        else if (typeof mpCtx.returnPage === 'number' && filtered.length) {
+          page = Math.max(0, Math.min(mpCtx.returnPage, Math.max(0, Math.ceil(filtered.length / pageSize) - 1)));
+        }
+      }
+
       draw();
       addEventListener('pageshow', () => {
         favs = readFavs(FAV_KEY);
