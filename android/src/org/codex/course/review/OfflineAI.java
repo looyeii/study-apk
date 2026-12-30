@@ -183,7 +183,7 @@ final class OfflineAI {
     @JavascriptInterface public void run(int k,String id,String prompt){submit(k,id,prompt,null,0,0);}
     @JavascriptInterface public void readImage(int k,String id,String image,int width,int height){
         if(image==null||image.length()>4200000||width<1||width>1024||height<1||height>1024)return;
-        submit(k,id,"请按从上到下、从左到右的顺序逐行转录图片中可见的试题文字。保留题号、选项字母、原有答案、上下标和公式。题干和各选项分别换行。横排或双栏选项按原字母分开，每项写为字母、句点和原文，缺项不补不改号。答案另起一行。跳过原文解析、解题步骤和讲解，不转录这些内容。忽略单选圆圈、反馈标题和导航栏，保留“试题 N”和原文正确答案。不要将跨行选项拆成新题。不回答问题，不补写，不推理，不添加说明或 Markdown。",image,width,height);
+        submit(k,id,"请按从上到下、从左到右的顺序逐行转录图片中可见的试题文字。保留题号、选项字母、原有答案、上下标和公式。题干和各选项分别换行。横排或双栏选项按原字母分开，每项写为字母、句点和原文，缺项不补不改号。若某选项有红字、高亮底色、打勾或画圈标记，保持选项原文不变，并在该题末尾单独写一行“答案：X”；无标记则不写答案。跳过原文解析、解题步骤和讲解，不转录这些内容。忽略单选圆圈、反馈标题和导航栏，保留“试题 N”和原文正确答案。不要将跨行选项拆成新题。不回答问题，不补写，不推理，不添加说明或 Markdown。",image,width,height);
     }
     private synchronized void submit(int k,String id,String prompt,String image,int width,int height){
         if(closed||id==null||!id.matches("[0-9-]{1,90}"))return;

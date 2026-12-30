@@ -3,6 +3,8 @@ package org.codex.course.review;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.*;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -21,6 +23,7 @@ import java.nio.charset.*;
 import java.util.UUID;
 import java.util.regex.*;
 import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
@@ -185,6 +188,201 @@ final class BankTransfer {
             });
         }).start();
     }
+    @JavascriptInterface public void capturePageImages(String id,String address) {
+        new Thread(()->{
+            final String target;
+            try { target=PublicPage.validateUrl(address); }
+            catch(Exception e){ reply(id,"请输入公开的 HTTPS 网址或公众号文章链接。",""); return; }
+            final boolean isWx=PublicPage.isWeChatHost(Uri.parse(target).getHost());
+            activity.runOnUiThread(()->{
+                if(activity.isFinishing()||activity.isDestroyed()){
+                    reply(id,"页面已关闭","");
+                    return;
+                }
+                final ViewGroup root=(ViewGroup)activity.getWindow().getDecorView();
+                final int viewW=900, viewH=1600, overlap=100, step=viewH-overlap, maxTiles=18;
+                final WebView view=new WebView(activity);
+                view.setAlpha(0f);
+                view.setTranslationX(-10000f);
+                view.setFocusable(false);
+                view.setClickable(false);
+                view.setBackgroundColor(Color.WHITE);
+                WebSettings s=view.getSettings();
+                s.setJavaScriptEnabled(true);
+                s.setDomStorageEnabled(true);
+                s.setAllowContentAccess(false);
+                s.setAllowFileAccess(false);
+                s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+                s.setJavaScriptCanOpenWindowsAutomatically(false);
+                s.setSupportMultipleWindows(false);
+                s.setUseWideViewPort(true);
+                s.setLoadWithOverviewMode(true);
+                s.setUserAgentString(PublicPage.CHROME_MOBILE_UA);
+                root.addView(view,new ViewGroup.LayoutParams(viewW,viewH));
+
+                final boolean[] settled={false};
+                final Runnable cleanup=()->{
+                    try { view.stopLoading(); root.removeView(view); view.destroy(); } catch(Exception ignored){}
+                };
+                final java.util.function.BiConsumer<String,String> done=(err,body)->{
+                    if(settled[0]) return;
+                    settled[0]=true;
+                    cleanup.run();
+                    reply(id,err,body);
+                };
+                final Runnable timeout=()->done.accept("后台渲染网页超时，请稍后重试或复制正文粘贴。","");
+                view.postDelayed(timeout,45000);
+
+                final Runnable startCapture=new Runnable(){
+                    boolean started=false;
+                    @Override public void run(){
+                        if(started||settled[0]) return;
+                        started=true;
+                        String inspectJs="(function(){"
+                            +"var html=document.documentElement?document.documentElement.outerHTML:'';"
+                            +"var jc=document.querySelector('#js_content');"
+                            +"var bt=((jc||document.body)?(jc||document.body).innerText:'').trim();"
+                            +"var te=document.querySelector('#activity-name')||document.querySelector('h1.rich_media_title');"
+                            +"var title=(te?te.textContent:(document.querySelector('meta[property=\"og:title\"]')?.getAttribute('content')||document.title||'')).trim();"
+                            +"var vh=/wappoc_appmsgcaptcha|环境异常|访问过于频繁|请在微信客户端打开链接|cf-browser-verification|Just a moment|人机验证|安全验证/i.test(html);"
+                            +"var nv=vh&&bt.length<160;"
+                            +"var pics=[];"
+                            +"if(bt.length<40){"
+                            +"var b=html.match(/picture_page_info_list\\s*=\\s*\\[([\\s\\S]*?)\\]\\.slice\\(/i)||html.match(/picture_page_info_list\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*;/i);"
+                            +"if(b){var seen={};var re=/cdn_url\\s*:\\s*(?:JsDecode\\()?\\s*['\"]([^'\"]+)['\"]/gi,m;"
+                            +"while((m=re.exec(b[1]))!==null){var u=m[1].replace(/\\\\x26/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&');"
+                            +"if(/^http:\\/\\/mmbiz\\.qpic\\.cn\\//i.test(u))u='https://'+u.slice(7);"
+                            +"if(/^https:\\/\\/mmbiz\\.qpic\\.cn\\//i.test(u)&&!seen[u]){seen[u]=1;pics.push(u);}}}}"
+                            +"return JSON.stringify({title:title,needsVerify:nv,picUrls:pics.slice(0,30)});})()";
+                        view.evaluateJavascript(inspectJs, raw->{
+                            if(settled[0]) return;
+                            try {
+                                String jsonStr=(String)new JSONTokener(raw).nextValue();
+                                JSONObject meta=new JSONObject(jsonStr);
+                                final String pageTitle=meta.optString("title","");
+                                if(meta.optBoolean("needsVerify",false)){
+                                    view.removeCallbacks(timeout);
+                                    JSONObject res=new JSONObject().put("title",pageTitle).put("tiles",new JSONArray()).put("needsVerify",true).put("mode","verify");
+                                    done.accept("",res.toString());
+                                    return;
+                                }
+                                JSONArray picUrls=meta.optJSONArray("picUrls");
+                                if(picUrls!=null&&picUrls.length()>0){
+                                    view.removeCallbacks(timeout);
+                                    cleanup.run();
+                                    new Thread(()->{
+                                        try {
+                                            JSONArray tiles=new JSONArray();
+                                            for(int i=0;i<picUrls.length();i++){
+                                                try { tiles.put(PublicPage.readImage(picUrls.getString(i))); } catch(Exception ignored){}
+                                            }
+                                            JSONObject res=new JSONObject().put("title",pageTitle).put("tiles",tiles).put("needsVerify",false).put("mode","wechat-images");
+                                            if(!settled[0]){ settled[0]=true; reply(id,"",res.toString()); }
+                                        } catch(Exception ex){
+                                            if(!settled[0]){ settled[0]=true; reply(id,"下载网页图片失败",""); }
+                                        }
+                                    }).start();
+                                    return;
+                                }
+                                String prepJs="(function(){"
+                                    +"document.querySelectorAll('.qr_code_pc,.js_qrcode_img,.rich_media_meta_list,#js_pc_qr_code,.weui-dialog,.rich_media_tool,#js_tags_preview_toast,.rich_media_area_extra').forEach(function(e){e.remove();});"
+                                    +"document.querySelectorAll('img').forEach(function(img){"
+                                    +"var l=img.getAttribute('data-src')||img.getAttribute('data-original')||img.getAttribute('data-actualsrc');"
+                                    +"if(l&&(!img.src||img.src.indexOf('data:')===0||img.src!==l)){img.src=l.replace(/^http:\\/\\/mmbiz\\.qpic\\.cn\\//i,'https://mmbiz.qpic.cn/');}"
+                                    +"img.loading='eager';});"
+                                    +"document.querySelectorAll('*').forEach(function(el){var p=getComputedStyle(el).position;if(p==='fixed'||p==='sticky')el.style.setProperty('visibility','hidden','important');});"
+                                    +"var t=document.querySelector('#js_content')||document.querySelector('article,main,[role=\"main\"]');"
+                                    +"var fh=Math.max(document.documentElement.scrollHeight||0,(document.body&&document.body.scrollHeight)||0,1200);"
+                                    +"if(t){var r=t.getBoundingClientRect();var top=Math.max(0,Math.floor(r.top+window.scrollY-16));var bot=Math.min(fh,Math.ceil(r.bottom+window.scrollY+16));if(bot-top>=160)return JSON.stringify({startY:top,endY:bot,fullH:fh});}"
+                                    +"return JSON.stringify({startY:0,endY:fh,fullH:fh});})()";
+                                view.evaluateJavascript(prepJs, bRaw->{
+                                    if(settled[0]) return;
+                                    view.postDelayed(()->{
+                                        if(settled[0]) return;
+                                        try {
+                                            String bStr=(String)new JSONTokener(bRaw).nextValue();
+                                            JSONObject b=new JSONObject(bStr);
+                                            final float scale=view.getScale()>0?view.getScale():1f;
+                                            final int startPx=Math.max(0,Math.round(b.optInt("startY",0)*scale));
+                                            final int endPx=Math.min(Math.max(startPx+viewH,Math.round(b.optInt("endY",viewH)*scale)), startPx+maxTiles*step+overlap);
+                                            final JSONArray tiles=new JSONArray();
+                                            final int[] curY={startPx};
+                                            final int[] prevY={-1};
+                                            final Runnable grabNext=new Runnable(){
+                                                @Override public void run(){
+                                                    if(settled[0]) return;
+                                                    if(curY[0]>=endPx||tiles.length()>=maxTiles){
+                                                        view.removeCallbacks(timeout);
+                                                        try {
+                                                            JSONObject res=new JSONObject().put("title",pageTitle).put("tiles",tiles).put("needsVerify",false).put("mode","offscreen-tiles");
+                                                            done.accept("",res.toString());
+                                                        } catch(Exception ex){ done.accept("网页截图打包失败",""); }
+                                                        return;
+                                                    }
+                                                    view.scrollTo(0,curY[0]);
+                                                    view.postDelayed(()->{
+                                                        if(settled[0]) return;
+                                                        int actualY=view.getScrollY();
+                                                        if(prevY[0]>=0&&actualY<=prevY[0]){
+                                                            curY[0]=endPx;
+                                                            run();
+                                                            return;
+                                                        }
+                                                        try {
+                                                            Bitmap bmp=Bitmap.createBitmap(viewW,viewH,Bitmap.Config.RGB_565);
+                                                            Canvas c=new Canvas(bmp);
+                                                            c.drawColor(Color.WHITE);
+                                                            c.translate(0,-actualY);
+                                                            view.draw(c);
+                                                            ByteArrayOutputStream bos=new ByteArrayOutputStream();
+                                                            bmp.compress(Bitmap.CompressFormat.JPEG,82,bos);
+                                                            bmp.recycle();
+                                                            byte[] bytes=bos.toByteArray();
+                                                            if(bytes.length>1024){
+                                                                tiles.put("data:image/jpeg;base64,"+Base64.encodeToString(bytes,Base64.NO_WRAP));
+                                                            }
+                                                        } catch(Throwable ignored){}
+                                                        prevY[0]=actualY;
+                                                        if(actualY+viewH>=endPx){
+                                                            curY[0]=endPx;
+                                                        } else {
+                                                            curY[0]=actualY+step;
+                                                        }
+                                                        run();
+                                                    },110);
+                                                }
+                                            };
+                                            grabNext.run();
+                                        } catch(Exception ex){
+                                            view.removeCallbacks(timeout);
+                                            done.accept("后台截屏失败","");
+                                        }
+                                    },600);
+                                });
+                            } catch(Exception ex){
+                                view.removeCallbacks(timeout);
+                                done.accept("网页分析失败","");
+                            }
+                        });
+                    }
+                };
+
+                view.setWebViewClient(new WebViewClient(){
+                    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
+                        String scheme=r.getUrl()!=null?r.getUrl().getScheme():null;
+                        return !("https".equalsIgnoreCase(scheme)||"http".equalsIgnoreCase(scheme));
+                    }
+                    @Override public void onPageFinished(WebView w,String u){
+                        view.postDelayed(startCapture,450);
+                    }
+                });
+                view.postDelayed(startCapture,15000);
+                java.util.Map<String,String> headers=new java.util.HashMap<>();
+                if(isWx) headers.put("Referer","https://mp.weixin.qq.com/");
+                view.loadUrl(target,headers);
+            });
+        }).start();
+    }
     @JavascriptInterface public void output(String title,String json,boolean share) {
         try {
             byte[] bytes=json.getBytes(StandardCharsets.UTF_8);
@@ -238,7 +436,7 @@ final class PublicPage {
     }
     static String normalizeAddress(String raw) {
         String s=raw==null?"":raw.trim();
-        if(s.regionMatches(true,0,"http://mp.weixin.qq.com/",0,24)||s.regionMatches(true,0,"http://mmbiz.qpic.cn/",0,21))
+        if(s.regionMatches(true,0,"http://",0,7))
             s="https://"+s.substring(7);
         return s;
     }

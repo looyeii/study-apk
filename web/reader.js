@@ -32,14 +32,21 @@
     }
   }
   const key=()=> 'genetics-reading:'+ (current?.id||'directory');
+  let saveTimer=0;
   const savePosition=()=>{
     if(!guide)return;
+    clearTimeout(saveTimer);
+    saveTimer=0;
     const open=current?[...current.querySelectorAll('details')].flatMap((d,i)=>d.open?[i]:[]):[];
     sessionStorage.setItem(key(),JSON.stringify({y:scrollY,open}));
   };
+  const scheduleSave=()=>{
+    if(!guide||saveTimer)return;
+    saveTimer=setTimeout(savePosition,150);
+  };
   if(guide){
     history.scrollRestoration='manual';
-    window.addEventListener('scroll',savePosition,{passive:true});
+    window.addEventListener('scroll',scheduleSave,{passive:true});
     window.addEventListener('pagehide',savePosition);
     document.addEventListener('toggle',savePosition,true);
     for(const [i,node] of nodes.entries()){
