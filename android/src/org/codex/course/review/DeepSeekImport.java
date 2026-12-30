@@ -13,8 +13,8 @@ final class DeepSeekImport {
     private final Activity activity;
     private final WebView web;
     private final CloudImport owner;
-    private final ExecutorService executor=Executors.newSingleThreadExecutor();
-    private volatile HttpURLConnection active;
+    private final ExecutorService executor=Executors.newFixedThreadPool(3);
+    private final java.util.Set<HttpURLConnection> active=ConcurrentHashMap.newKeySet();
     DeepSeekImport(Activity activity,WebView web,CloudImport owner){
         this.activity=activity;this.web=web;this.owner=owner;
     }
@@ -24,7 +24,8 @@ final class DeepSeekImport {
     }
     void close(){
         executor.shutdownNow();
-        HttpURLConnection c=active;if(c!=null)c.disconnect();
+        for(HttpURLConnection c:active){ try{c.disconnect();}catch(Exception ignored){} }
+        active.clear();
     }
     interface Job { String run() throws Exception; }
     private void execute(String id,Job job){
@@ -49,7 +50,7 @@ final class DeepSeekImport {
     }
     private HttpURLConnection connection(String path,String key,int timeout) throws IOException {
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();
-        active=c;c.setInstanceFollowRedirects(false);c.setConnectTimeout(20000);c.setReadTimeout(timeout);
+        active.add(c);c.setInstanceFollowRedirects(false);c.setConnectTimeout(20000);c.setReadTimeout(timeout);
         c.setRequestProperty("Authorization","Bearer "+key);return c;
     }
     private JSONObject response(HttpURLConnection c,int max) throws Exception {
@@ -137,7 +138,7 @@ final class DeepSeekImport {
             }catch(ApiError e){
                 if(attempt>=1||!(e.code==429||e.code==500||e.code==502||e.code==503||e.code==504))throw e;
                 Thread.sleep(1800);
-            }finally{c.disconnect();active=null;}
+            }finally{active.remove(c);c.disconnect();}
         }
     }
 }

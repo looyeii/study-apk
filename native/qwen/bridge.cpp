@@ -124,12 +124,16 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_org_codex_course_review_OfflineAI_g
                 if(llama_decode(ctx,llama_batch_get_one(ids.data()+i,std::min(256,len-i))))return nullptr;
             }
         }
-        auto sampler=std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)>(llama_sampler_init_greedy(),llama_sampler_free);
+        auto chain_params=llama_sampler_chain_default_params();
+        std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(chain_params),llama_sampler_free);
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_penalties(128,1.07f,0.0f,0.0f));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_greedy());
         std::string answer;
-        for(int i=0;i<(rgb?1024:128);i++){
+        const int max_tokens=rgb?1024:512;
+        for(int i=0;i<max_tokens;i++){
             auto token=llama_sampler_sample(sampler.get(),ctx,-1);
+            llama_sampler_accept(sampler.get(),token);
             if(llama_vocab_is_eog(vocab,token))break;
-            if(rgb&&i==1023)return nullptr;
             char piece[1024];
             int size=llama_token_to_piece(vocab,token,piece,sizeof(piece),0,false);
             if(size<0)return nullptr;
