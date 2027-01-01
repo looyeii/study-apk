@@ -1,16 +1,19 @@
-"""Stage the signed APK, update manifest and optional delta for the study repository."""
+"""Stage the signed APK, update manifest and direct deltas for the study repository."""
 
 import argparse
 import gzip
 import hashlib
 import json
+import os
+import re
+import subprocess
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 from urllib.parse import urljoin, urlsplit
 from zipfile import ZipFile
 
-from build_apk import APP, OUTPUT, VERSION
+from build_apk import APP, OUTPUT, VERSION, resolve_toolchain
 
 VERSION_CODE = int(APP.attrib["{http://schemas.android.com/apk/res/android}versionCode"])
 
@@ -53,18 +56,51 @@ def make_delta(previous, old, current, new):
     return gzip.compress(delta, mtime=0)
 
 
-def prepare(study, destination, description):
+def version_of(apk):
+    aapt = resolve_toolchain()[1] / ("aapt2.exe" if os.name == "nt" else "aapt2")
+    line = subprocess.check_output([aapt, "dump", "badging", apk]).splitlines()[0].decode()
+    match = re.match(r"package: name='org\.codex\.course\.review' versionCode='(\d+)' versionName='([^']+)'", line)
+    if not match:
+        raise ValueError(f"Unexpected package: {apk}")
+    return int(match[1]), match[2]
+
+
+def select_bases(study, count):
+    versions = {}
+    for apk in study.glob("course-*.apk"):
+        code, name = version_of(apk)
+        if apk.name != f"course-{name}.apk" or code in versions or code > VERSION_CODE:
+            raise ValueError(f"Conflicting release: {apk}")
+        if code == VERSION_CODE and (name != VERSION or apk.read_bytes() != OUTPUT.read_bytes()):
+            raise ValueError(f"Different build already exists: {apk}")
+        versions[code] = apk
+    return [(code, versions[code]) for code in sorted(versions, reverse=True)
+            if code < VERSION_CODE][:count]
+
+
+def prepare(study, destination, description, count=5):
+    if count < 1:
+        raise ValueError("Patch count must be positive")
     previous = json.loads((study / "latest.json").read_text(encoding="utf-8-sig"))
     base = previous["url"]
     source = study / Path(urlsplit(base).path).name
-    old = source.read_bytes()
-    if sha256(old) != previous["sha256"].upper() or previous["versionCode"] >= VERSION_CODE:
+    if (version_of(source) != (previous["versionCode"], previous["versionName"])
+            or sha256(source.read_bytes()) != previous["sha256"].upper()
+            or source.stat().st_size != previous["size"]):
         raise ValueError("Check the previous release hash and version before packaging")
+    if version_of(OUTPUT) != (VERSION_CODE, VERSION):
+        raise ValueError("Build version differs from AndroidManifest.xml")
+    bases = select_bases(study, count)
     new = OUTPUT.read_bytes()
     name = f"course-{VERSION}.apk"
+    if previous["versionCode"] == VERSION_CODE:
+        if source.name != name or previous["sha256"].upper() != sha256(new):
+            raise ValueError("Different build already exists for this version")
+        description = previous.get("description", description)
+    elif not bases or bases[0][1] != source:
+        raise ValueError("latest.json does not identify the latest previous APK")
     info = dict(versionCode=VERSION_CODE, versionName=VERSION, url=urljoin(base, name),
                 description=description, sha256=sha256(new), size=len(new))
-    patch = make_delta(source, old, OUTPUT, new)
     destination.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination) as temp:
         stage = Path(temp)
@@ -80,11 +116,19 @@ def prepare(study, destination, description):
         if max(len(new), *(f.stat().st_size for f in stage.iterdir())) >= 100_000_000:
             raise ValueError("Release file exceeds upload limit")
         (stage / name).write_bytes(new)
-        if len(patch) < len(new):
-            patch_name = f"course-{previous['versionName']}-to-{VERSION}.patch"
+        info["deltas"] = []
+        for code, apk in bases:
+            old = apk.read_bytes()
+            patch = make_delta(apk, old, OUTPUT, new)
+            if len(patch) >= len(new):
+                continue
+            patch_name = f"{apk.stem}-to-{VERSION}.patch"
             (stage / patch_name).write_bytes(patch)
-            info["delta"] = dict(fromCode=previous["versionCode"], fromSha256=sha256(old),
-                                 url=urljoin(base, patch_name), sha256=sha256(patch), size=len(patch))
+            info["deltas"].append(dict(fromCode=code, fromSha256=sha256(old),
+                                       url=urljoin(base, patch_name), sha256=sha256(patch), size=len(patch)))
+        # Keep the nearest usable patch available to clients that only read delta.
+        if info["deltas"]:
+            info["delta"] = info["deltas"][0]
         for asset in stage.iterdir():
             asset.replace(destination / asset.name)
         manifest = stage / "latest.json"
