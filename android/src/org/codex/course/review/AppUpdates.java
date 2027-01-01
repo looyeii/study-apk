@@ -156,7 +156,7 @@ final class AppUpdates {
                 URL apk = UpdateTransfer.https(info.getString("url"));
                 int size = info.optInt("size", -1);
                 if (size > UpdateTransfer.MAX_APK_SIZE) throw new JSONException("size");
-                ApkDelta delta = readDelta(info.optJSONObject("delta"), hash, size);
+                ApkDelta delta = selectDelta(info, installed.versionCode, hash, size);
                 post(id, () -> offer(version, name, notes, apk, hash, size, delta));
             } catch (JSONException | IllegalArgumentException invalid) {
                 if (manual) post(id, () -> message("版本信息格式有误，请确认地址指向 latest.json"));
@@ -166,8 +166,21 @@ final class AppUpdates {
         });
     }
 
-    private ApkDelta readDelta(JSONObject data, String hash, int size) {
-        if (data == null || hash.isEmpty() || data.optInt("fromCode") != installed.versionCode) return null;
+    static ApkDelta selectDelta(JSONObject info, int installedCode, String hash, int size) {
+        if (hash.isEmpty()) return null;
+        JSONArray deltas = info.optJSONArray("deltas");
+        if (deltas != null) {
+            for (int i = 0; i < deltas.length(); i++) {
+                ApkDelta delta = readDelta(deltas.optJSONObject(i), installedCode, size);
+                if (delta != null) return delta;
+            }
+        }
+        // Older update sources advertise just one patch.
+        return readDelta(info.optJSONObject("delta"), installedCode, size);
+    }
+
+    private static ApkDelta readDelta(JSONObject data, int installedCode, int size) {
+        if (data == null || data.optInt("fromCode") != installedCode) return null;
         String base = data.optString("fromSha256");
         String patch = data.optString("sha256");
         int bytes = data.optInt("size");
