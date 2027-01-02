@@ -53,7 +53,7 @@ async function testWidth(browser, width) {
         }
       };
     });
-    for (const id of ['physiology','medpsych','genetics']) {
+    for (const id of ['physiology','medpsych']) {
       await page.goto(origin + '/checklist.html');
       const link = page.locator('.course-choices a[href^="/'+id+'/"]');
       await link.getByText(/下载完整包/).waitFor();
@@ -81,7 +81,7 @@ async function testWidth(browser, width) {
       await page.getByRole('heading', {name, exact: true}).waitFor();
       assert.equal(location(), url);
       const expected = subjects.map(item => item.name);
-      if (url === '/checklist.html') expected.push('医学遗传学');
+      if (['/checklist.html', '/bank.html', '/mistakes.html'].includes(url)) expected.push('医学遗传学');
       assert.deepEqual(await choices.getByRole('link').allTextContents(), expected);
       await fit();
     };
@@ -121,18 +121,20 @@ async function testWidth(browser, width) {
     const scores = page.locator('.scores');
     await scores.waitFor();
     assert.deepEqual(await scores.locator('b').allTextContents(), ['60','24','16']);
-    assert.equal(await page.locator('main > section').count(), 17);
-    assert.equal(await page.locator('.reader nav a').count(), 17);
+    assert.equal(await page.locator('main > section').count(), 16);
+    assert.equal(await page.locator('.reader nav .branches a').count(), 16);
+    assert.equal(await page.locator('.reader nav > a[href="recall.html"]:last-child').count(), 1);
+    assert.equal(await page.locator('.reader main a[href*="recall.html"]').count(), 0);
     assert.equal(await page.locator('.master, .tools, #training, details[open], .reader aside').count(), 0);
-    assert.equal(await page.locator('.practice').count(), 9);
-    assert.equal(await page.locator('.quiz:not(.practice)').count(), 34);
+    assert.equal(await page.locator('.practice').count(), 39);
+    assert.equal(await page.locator('.quiz:not(.practice)').count(), 0);
     const answers = await page.locator('.practice').evaluateAll(items => items.filter(n =>
       n.firstElementChild.textContent.startsWith('英文')).map(n => n.querySelector('p').textContent));
     assert.equal(answers.length, 6);
     answers.forEach(a => assert.match(a, /[一-龥]{5}/));
-    assert.equal(await page.locator('.chapter-title h2').count(), 17);
-    assert.equal(await page.locator('.section-number').count(), 72);
-    assert.equal(await page.locator('.case > .example-label').count(), 18);
+    assert.equal(await page.locator('.chapter-title h2').count(), 16);
+    assert.equal(await page.locator('.section-number').count(), 74);
+    assert.equal(await page.locator('.case > .example-label').count(), 16);
     assert.equal(await page.locator('.case h3').filter({hasText:/^例题/}).count(), 0);
     const showing = page.locator('.reader main > section:visible');
     const showChapter = async id => {
@@ -147,14 +149,17 @@ async function testWidth(browser, width) {
     };
     assert.equal(await showing.count(), 0);
     await fit();
-    assert.ok(await page.locator('.reader nav a').evaluateAll(items=>items.every((item,i)=> !i ||
+    assert.ok(await page.locator('.reader nav .branches a').evaluateAll(items=>items.every((item,i)=> !i ||
       (item.offsetTop+item.parentNode.offsetTop>items[i-1].offsetTop+items[i-1].parentNode.offsetTop &&
        item.getBoundingClientRect().left===items[0].getBoundingClientRect().left))));
     await chapter('s0');
+    assert.equal(await page.locator('#s0 [data-quick]').count(), 11);
     await swipe(-1);
     await showChapter('s0');
-    await showing.locator('footer a[href="#s1"]').click();
-    await showChapter('s1');
+    await showing.locator('.chapter-map a[href="#s1"]').click();
+    await showChapter('s0');
+    await showing.locator('footer a[href="#s2"]').click();
+    await showChapter('s2');
     await swipe(-1);
     await showChapter('s0');
     await chapter('s12');
@@ -178,8 +183,10 @@ async function testWidth(browser, width) {
     await chapter('s4');
     await page.locator('#cross button').click();
     assert.match(await page.locator('#frac').innerText(), /2\/3/);
-    await page.locator('#s4 .refs summary').first().click();
-    await page.locator('#s4 .refs a[href="recall.html#Q094"]').click();
+    await showing.locator('footer a[href="#top"]').click();
+    await page.locator('.reader nav > a[href="recall.html"]').click();
+    await page.locator('#Q001:visible').waitFor();
+    await page.evaluate(() => { location.hash = 'Q094'; });
     await page.locator('#Q094 [role=img]').waitFor();
     await page.waitForLoadState('load');
     assert.equal(await page.locator('article').count(), 130);
@@ -192,7 +199,8 @@ async function testWidth(browser, width) {
     await page.locator('#Q094:visible').waitFor();
     assert.equal(await page.locator('#Q094 details[open]').count(), 0);
     await page.getByText('返回讲义',{exact:true}).click();
-    await showChapter('s4');
+    await scores.waitFor();
+    await chapter('s4');
     await page.locator('#s4 .terms summary').first().click();
     await page.getByText('heterozygote',{exact:true}).waitFor();
     await page.locator('#practice5 summary').click();
@@ -244,6 +252,20 @@ async function testWidth(browser, width) {
       await select('复习清单', '/checklist.html');
     }
 
+    await tab('题库').click();
+    await select('题库', '/bank.html');
+    await course({name: '医学遗传学'}).click();
+    await page.locator('#bank-map .map-node').first().waitFor();
+    assert.equal(await page.locator('#bank-map .map-node').count(), 16);
+    assert.equal(await page.locator('#bank-map .credit a').count(), 1);
+    await page.locator('#bank-map a[href="#s0"]').click();
+    await page.locator('#bank-study .choice').nth(1).click();
+    await page.locator('#bank-study .bank-position a').click();
+    await page.locator('#s1:visible').waitFor();
+    await page.locator('footer a:visible').getByText('返回本题').click();
+    await page.locator('#bank-study .choice.wrong').waitFor();
+    await page.locator('#bank-study button').filter({hasText:'重做本题'}).click();
+    await page.locator('#bank-study .choice').nth(2).click();
     await tab('题库').click();
     await select('题库', '/bank.html');
     await course(subjects[0]).click();

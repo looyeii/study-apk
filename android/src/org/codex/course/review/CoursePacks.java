@@ -98,7 +98,9 @@ public final class CoursePacks {
             id = row[0];
             hash = row[1];
             size = Long.parseLong(row[2]);
-            label = String.format(Locale.ROOT, "下载完整包 · %.1f MB", size / 1e6);
+            label = size < 100000L
+                    ? String.format(Locale.ROOT, "下载完整包 · %.0f KB", Math.max(1.0, size / 1000.0))
+                    : String.format(Locale.ROOT, "下载完整包 · %.1f MB", size / 1e6);
             file = new File(dir, row[0] + "-" + hash + ".zip");
             temp = new File(dir, row[0] + ".part");
             url = "https://looyeii.github.io/study/" + file.getName();
