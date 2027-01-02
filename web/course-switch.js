@@ -66,21 +66,49 @@
     return wrap.firstElementChild;
   }
 
+  const BANK_META_KEY = 'course-bank-progress-meta-v1';
+
+  function saveBankProgressMeta(slug, storageKey, doneCount, totalCount, scoped = true) {
+    if (!slug || (!scoped && !(totalCount > 0))) return;
+    const safeTotal = Math.max(0, Number(totalCount) || 0);
+    const safeDone = Math.min(safeTotal, Math.max(0, Number(doneCount) || 0));
+    try {
+      const all = JSON.parse(localStorage.getItem(BANK_META_KEY) || '{}') || {};
+      all[slug] = {
+        key: storageKey || all[slug]?.key || '',
+        done: safeDone,
+        total: safeTotal,
+        scoped: Boolean(scoped),
+        updatedAt: Date.now()
+      };
+      localStorage.setItem(BANK_META_KEY, JSON.stringify(all));
+    } catch {}
+  }
+
   function renderMapProgress(mapRoot, doneCount, totalCount) {
     if (!mapRoot) return;
-    mapRoot.querySelector('.map-pie-wrap')?.remove();
+    const state = doneCount + '/' + totalCount;
+    const existingWrap = mapRoot.querySelector('.map-pie-wrap');
+    if (existingWrap && existingWrap.dataset.pieState === state) return;
+    existingWrap?.remove();
     const wrap = document.createElement('div');
     wrap.className = 'map-pie-wrap';
+    wrap.dataset.pieState = state;
     wrap.append(createPieElement(doneCount, totalCount, 'map-pie'));
     mapRoot.append(wrap);
   }
 
   function renderNodeProgress(nodeEl, doneCount, totalCount) {
     if (!nodeEl) return;
-    nodeEl.querySelector(':scope > .bank-pie')?.remove();
+    const state = doneCount + '/' + totalCount;
+    const existing = nodeEl.querySelector(':scope > .bank-pie');
+    if (existing && existing.dataset.pieState === state) return;
+    existing?.remove();
     nodeEl.querySelector('.node-progress')?.remove();
     nodeEl.classList.add('has-pie');
-    nodeEl.append(createPieElement(doneCount, totalCount, 'node-pie'));
+    const pie = createPieElement(doneCount, totalCount, 'node-pie');
+    pie.dataset.pieState = state;
+    nodeEl.append(pie);
   }
 
   function makeFavButton() {
@@ -196,6 +224,7 @@
         bundlePrimaryShuffle(map.querySelector('.map-actions'));
         if (!mapIsWrong) {
           const doneScoped = scoped.filter(q => Boolean(done[q.id])).length;
+          saveBankProgressMeta('physiology', typeof progressKey === 'string' ? progressKey : 'physiology-question-bank-v2', doneScoped, scoped.length, true);
           renderMapProgress(map.querySelector('.map-root'), doneScoped, scoped.length);
 
           const actionsEl = map.querySelector('.map-actions');
@@ -521,6 +550,7 @@
         bundlePrimaryShuffle(bankMap.querySelector('.map-actions'));
         if (!mistakesOnly) {
           const doneScoped = scoped.filter(q => Boolean(done[q.id])).length;
+          saveBankProgressMeta('medpsych', typeof progressKey === 'string' ? progressKey : 'medpsych-bank-v1', doneScoped, scoped.length, true);
           const mapRoot = bankMap.querySelector('.map-root');
           if (mapRoot) {
             const sub = mapRoot.querySelector('p');
@@ -540,9 +570,11 @@
           }
 
           for (const nodeEl of bankMap.querySelectorAll('.branches .map-node')) {
-            const id = nodeEl.querySelector('.node-index')?.textContent?.trim();
+            const id = nodeEl.dataset.chapterId || nodeEl.querySelector('.node-index')?.textContent?.trim();
             if (!id) continue;
-            const chQuestions = scoped.filter(q => linkedTopics(q).some(t => t.startsWith(id)));
+            const chQuestions = id === 'exam'
+              ? scoped.filter(q => q.topic === 'exam')
+              : scoped.filter(q => linkedTopics(q).some(t => t.startsWith(id)));
             const chDone = chQuestions.filter(q => Boolean(done[q.id])).length;
             renderNodeProgress(nodeEl, chDone, chQuestions.length);
           }
@@ -801,6 +833,75 @@
         const article = root.querySelector('.q');
         syncFavButton(favBtn, favs, article?.id || '');
       });
+    }
+    return;
+  }
+
+  // Universal automatic bank map progress for any current or future mobile question bank
+  if (!document.body.classList.contains('desk-shell')) {
+    const genericMap = document.querySelector('#bank-map, .study-map[data-bank-progress], [data-screen="bank"] .study-map');
+    if (genericMap) {
+      let painting = false;
+      const readNumber = (el, attr) => {
+        if (!el || !el.hasAttribute(attr)) return null;
+        const n = Number(el.getAttribute(attr));
+        return Number.isFinite(n) ? n : null;
+      };
+      const observeOpts = {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-progress-done', 'data-progress-total', 'data-overall-done', 'data-overall-total', 'data-progress-disabled']
+      };
+      const observer = new MutationObserver(() => {
+        if (!painting) paintGeneric();
+      });
+      const paintGeneric = () => {
+        if (painting) return;
+        painting = true;
+        observer.disconnect();
+        try {
+          const currentMode = new URLSearchParams(location.search).get('mode');
+          if (currentMode === 'wrong' || currentMode === 'mistakes' || genericMap.dataset.progressDisabled === 'true') {
+            genericMap.querySelectorAll('.map-pie-wrap, .bank-pie').forEach(el => el.remove());
+            genericMap.querySelectorAll('.has-pie').forEach(el => el.classList.remove('has-pie'));
+            return;
+          }
+          const mapRoot = genericMap.querySelector('.map-root');
+          const rootDone = readNumber(mapRoot, 'data-progress-done') ?? readNumber(genericMap, 'data-progress-done');
+          const rootTotal = readNumber(mapRoot, 'data-progress-total') ?? readNumber(genericMap, 'data-progress-total');
+          const overallDone = readNumber(genericMap, 'data-overall-done') ?? rootDone;
+          const overallTotal = readNumber(genericMap, 'data-overall-total') ?? rootTotal;
+          const slug = document.body.dataset.bankSlug || genericMap.dataset.bankSlug || location.pathname.split('/')[1] || '';
+          const bankKey = document.body.dataset.bankKey || genericMap.dataset.bankKey || '';
+
+          if (mapRoot && rootDone !== null && rootTotal !== null) {
+            renderMapProgress(mapRoot, rootDone, rootTotal);
+          }
+          if (slug && rootTotal !== null) {
+            saveBankProgressMeta(slug, bankKey, rootDone ?? 0, rootTotal, true);
+          } else if (slug && overallTotal !== null && overallTotal > 0) {
+            saveBankProgressMeta(slug, bankKey, overallDone ?? 0, overallTotal, false);
+          }
+
+          for (const nodeEl of genericMap.querySelectorAll('.branches .map-node')) {
+            const nDone = readNumber(nodeEl, 'data-progress-done');
+            const nTotal = readNumber(nodeEl, 'data-progress-total');
+            if (nDone !== null && nTotal !== null) {
+              renderNodeProgress(nodeEl, nDone, nTotal);
+            }
+          }
+        } finally {
+          observer.takeRecords();
+          observer.observe(genericMap, observeOpts);
+          painting = false;
+        }
+      };
+
+      paintGeneric();
+      addEventListener('pageshow', paintGeneric);
+      addEventListener('storage', paintGeneric);
+      addEventListener('course-practice-updated', paintGeneric);
     }
   }
 })();

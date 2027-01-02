@@ -139,8 +139,16 @@ def hero(title, subtitle):
 def write_standalone_pages(assets):
     """Generate clean self-contained HTML shell pages when optional course packs are omitted."""
     template = (WEB_DIR / "landing.html").read_text(encoding="utf-8")
-    template = template.replace('href="/physiology/themes.css"', 'href="/courses.css"')
-    template = template.replace('href="/physiology/android.css"', 'href="/sync.css"')
+    has_genetics = (assets / "genetics/bank.html").is_file()
+    if not has_genetics:
+        template = template.replace('href="/physiology/themes.css"', 'href="/courses.css"')
+        template = template.replace('href="/physiology/android.css"', 'href="/sync.css"')
+
+    def genetics_link(route):
+        if not has_genetics:
+            return ""
+        return (f'<nav class="study-menu course-choices" aria-label="选择学科">'
+                f'<a class="tile" href="/genetics/{route}"><strong>医学遗传学</strong></a></nav>')
 
     def write(target, title, content):
         doc = template
@@ -161,12 +169,12 @@ def write_standalone_pages(assets):
           + '<nav class="study-menu" aria-label="学习入口">' + "".join(links) + "</nav>")
 
     write("checklist.html", f"复习清单 · {TITLE}",
-          hero("复习清单", "支持外置课程包或本地导入复习资料")
-          + '<nav class="study-menu course-choices" aria-label="复习入口"></nav>')
+          hero("复习清单", "按章节浏览与复习") + genetics_link('checklist.html'))
 
     for target, label in (("bank.html", "题库"), ("mistakes.html", "错题集")):
         write(target, f"{label} · {TITLE}",
-              hero(label, "本地导入与自建题库")
+              hero(label, "选择学科或本地题库" if has_genetics else "本地导入与自建题库")
+              + genetics_link('bank.html?mode=wrong' if target == 'mistakes.html' else 'bank.html')
               + '<div id="library"></div><script defer src="/import/local.js"></script>')
 
     updates_html = (WEB_DIR / "updates.html").read_text(encoding="utf-8").replace("{{version}}", VERSION)
@@ -218,6 +226,10 @@ def build(stage, *, output_path=OUTPUT):
 
     # Copy icon & standalone shell pages
     shutil.copy2(RES_DIR / "drawable-nodpi" / "app_icon.png", assets / "app-icon.png")
+    courses = Path(os.environ.get("COURSE_SOURCES_DIR", REPO_ROOT / "course-data"))
+    if (courses / "genetics/bank.html").is_file():
+        shutil.copytree(courses / "genetics", assets / "genetics")
+        shutil.copytree(courses / "physiology", assets / "physiology")
     write_standalone_pages(assets)
 
     # Inject import CSS & local.html importer page

@@ -1,0 +1,325 @@
+[
+  {
+    "id": "scope-study", "type": "选择", "topic": "scope",
+    "prompt": "医学遗传学的主要研究对象是什么？",
+    "options": ["遗传病", "单基因病", "分子病", "染色体病", "先天性代谢病"],
+    "answer": 0, "explanation": "遗传病涵盖多种类型。单基因病和染色体病都只是其中的一部分。"
+  },
+  {
+    "id": "scope-lab", "type": "选择", "topic": "scope",
+    "prompt": "研究者比较两个地区人群中某个等位基因的频率。最直接相关的学科是哪一门？",
+    "options": ["生化遗传学", "群体遗传学", "细胞遗传学", "药物遗传学"],
+    "answer": 1, "explanation": "研究对象是群体，测量的是等位基因频率。生化遗传学更关注酶活性和代谢产物。"
+  },
+  {
+    "id": "scope-gene", "type": "判断", "topic": "scope",
+    "prompt": "基因是遗传的基本单位。蛋白质编码基因的信息可以经转录和翻译传递到蛋白质。",
+    "options": ["正确", "错误"], "answer": 0,
+    "explanation": "转录产生 RNA，成熟 mRNA 指导蛋白质合成。还有一些基因的产物是有功能的 RNA。"
+  },
+  {
+    "id": "scope-term", "type": "名解", "topic": "scope",
+    "prompt": "用中文解释 medical genetics，并写出它的主要研究对象。",
+    "explanation": "医学遗传学运用遗传学的理论和方法，研究人类遗传性疾病和人类疾病发生中的遗传学问题。主要研究对象是遗传病。"
+  },
+  {
+    "id": "history-laws", "type": "判断", "topic": "history",
+    "prompt": "孟德尔发现了分离规律和自由组合规律，摩尔根等人通过果蝇实验研究了连锁与交换。",
+    "options": ["正确", "错误"], "answer": 0,
+    "explanation": "把豌豆杂交和果蝇实验分开记。孟德尔研究性状的分离和自由组合，摩尔根团队研究基因在染色体上的连锁与交换。"
+  },
+  {
+    "id": "history-dna", "type": "选择", "topic": "history",
+    "prompt": "哪项研究直接支持 DNA 是细菌转化因子？",
+    "options": ["Griffith 观察细菌转化", "Garrod 研究尿黑酸尿症", "Avery 等分离并鉴定转化因子", "Watson 和 Crick 建立双螺旋模型"],
+    "answer": 2, "explanation": "Griffith 先发现转化现象。Avery 等进一步鉴定转化因子，发现破坏 DNA 会使转化活性消失。"
+  },
+  {
+    "id": "history-library", "type": "判断", "topic": "history",
+    "prompt": "基因组文库与结构基因组学、功能基因组学并列，都是基因组学的分支学科。",
+    "options": ["正确", "错误"], "answer": 1,
+    "explanation": "基因组文库保存基因组 DNA 片段的克隆，是研究资源。结构和功能基因组学是研究方向。"
+  },
+  {
+    "id": "history-hgp", "type": "选择", "topic": "history",
+    "prompt": "哪项研究最符合功能基因组学的任务？",
+    "options": ["绘制遗传图", "确定基因在染色体上的物理位置", "排列 DNA 碱基顺序", "比较同一基因在不同组织中的表达"],
+    "answer": 3, "explanation": "比较组织间的表达有助于理解基因功能。前三项分别涉及遗传图、物理图和序列图。"
+  },
+  {
+    "id": "features-basic", "type": "选择", "topic": "features",
+    "prompt": "遗传病最基本的特征是什么？",
+    "options": ["先天性", "家族性", "遗传物质改变", "罕见性", "无法治愈"],
+    "answer": 2, "explanation": "判断遗传病要找致病性的遗传物质改变。患者可以成年后才出现症状，家中也可能只有一例。"
+  },
+  {
+    "id": "features-definition", "type": "选择", "topic": "features",
+    "prompt": "下列哪项最完整地概括了遗传病的病因？",
+    "options": ["仅由染色体畸变引起", "由致病性的遗传物质改变引起", "仅由基因缺失引起", "由接触致畸物引起", "由酶缺乏引起"],
+    "answer": 1, "explanation": "基因变异和染色体异常都属于遗传物质改变。选项 A 和 C 仅覆盖部分情况。"
+  },
+  {
+    "id": "features-case", "type": "选择", "topic": "features",
+    "prompt": "患儿出生时已存在心脏缺陷，父母健康，家中没有其他已知病例。仅凭这些资料可以确定什么？",
+    "options": ["患儿一定从父母继承了致病变异", "发病原因一定是宫内感染", "心脏缺陷具有先天性", "已经排除遗传因素"],
+    "answer": 2, "explanation": "出生时已存在说明先天性。父母无症状时仍可能携带隐性致病变异，患儿也可能有新发变异。"
+  },
+  {
+    "id": "features-family", "type": "判断", "topic": "features",
+    "prompt": "只要同一家族中有多名成员患相同疾病，就足以证明这种病由遗传物质改变引起。",
+    "options": ["正确", "错误"], "answer": 1,
+    "explanation": "家族成员往往有共同的饮食和生活环境。家族聚集提示需要进一步查明原因。"
+  },
+  {
+    "id": "features-term", "type": "名解", "topic": "features",
+    "prompt": "解释 genetic disease，并指出两种常见的遗传物质改变。",
+    "explanation": "遗传病指致病性的遗传物质改变所引起的疾病。常见改变包括基因变异和染色体数目或结构异常。"
+  },
+  {
+    "id": "features-short", "type": "简答", "topic": "features",
+    "prompt": "遗传病有哪些主要特征？举例说明这些特征是否会在每个患者身上同时出现。",
+    "explanation": "病因是致病性的遗传物质改变。常见特征有垂直传递、先天性和家族聚集性。垂直传递指致病变异可从亲代传给子代。亨廷顿病常在成年后发病，新发变异可使家中只有一名患者，局限于体细胞的变异通常不会传给子女。"
+  },
+  {
+    "id": "features-compare", "type": "简答", "topic": "features",
+    "prompt": "比较遗传病、先天性疾病和家族性疾病的判断依据，并各举一例说明三者的关系。",
+    "explanation": "遗传病看病因，源于致病性的遗传物质改变，例如成年起病的亨廷顿病。先天性疾病看出现时间，出生时已存在，例如宫内感染所致听力损害。家族性疾病看家系分布，例如共同缺碘引起的家族性甲状腺肿。三者可以重叠，也可以单独出现。"
+  },
+  {
+    "id": "types-group", "type": "选择", "topic": "types",
+    "prompt": "下列哪一项在本章的五类遗传病之外？",
+    "options": ["单基因病", "多因子病", "体细胞遗传病", "传染病", "染色体病"],
+    "answer": 3, "explanation": "传染病由病原体引起，具有传染性。本章五类包括染色体病、单基因病、多基因病、线粒体遗传病和体细胞遗传病。"
+  },
+  {
+    "id": "types-mito", "type": "选择", "topic": "types",
+    "prompt": "某家系的致病变异已定位于线粒体 DNA。哪种传递方式最符合这一线索？",
+    "options": ["只由父亲传给儿子", "母亲可传给儿子和女儿", "只由母亲传给女儿", "父母均可等概率传递"],
+    "answer": 1, "explanation": "人体线粒体 DNA 通常来自卵细胞。母系传递描述变异的来源，子女的发病情况还与变异比例等因素有关。"
+  },
+  {
+    "id": "types-tumor", "type": "选择", "topic": "types",
+    "prompt": "多数恶性肿瘤的发生过程中，肿瘤细胞积累了什么改变？",
+    "options": ["都感染了同一种病毒", "都受到放射线照射", "都发生了化学中毒", "遗传物质改变", "都发生了整条染色体缺失"],
+    "answer": 3, "explanation": "肿瘤细胞可积累促进异常增殖的遗传改变。某些环境暴露会增加风险，但不同肿瘤的诱因可以不同。"
+  },
+  {
+    "id": "types-somatic", "type": "判断", "topic": "types",
+    "prompt": "某变异仅存在于肿瘤细胞中，因此患者每个子女都有一半概率继承这份变异。",
+    "options": ["正确", "错误"], "answer": 1,
+    "explanation": "题干限定变异只在肿瘤细胞中，未进入生殖细胞。若另有胚系易感变异，需要单独分析传递风险。"
+  },
+  {
+    "id": "types-list", "type": "简答", "topic": "types",
+    "prompt": "列出本章的五类遗传病，每类写出一条判断线索。",
+    "explanation": "染色体病看数目或结构异常。单基因病看一个主效基因的致病变异。多基因病看多位点易感性与环境的共同作用。线粒体遗传病看线粒体 DNA 变异和母系传递。体细胞遗传病看体细胞中的遗传改变。"
+  },
+  {
+    "id": "environment-trigger", "type": "选择", "topic": "environment",
+    "prompt": "某 G6PD 缺乏者平时无症状，食用蚕豆后出现急性溶血。怎样解释这次发作？",
+    "options": ["蚕豆使患者获得了新的遗传变异", "原有遗传缺陷使红细胞易受损，蚕豆是诱因", "每名 G6PD 缺乏者都会持续溶血", "患者没有遗传基础"],
+    "answer": 1, "explanation": "原有的酶活性缺陷使红细胞抵抗氧化损伤的能力下降，食用蚕豆可能诱发急性溶血。"
+  },
+  {
+    "id": "clinical-difference", "type": "选择", "topic": "clinical",
+    "prompt": "两个家系都出现成骨不全，一个家系有 COL1A1 致病变异，另一个有 COL1A2 致病变异。这体现了什么？",
+    "options": ["多效性", "变异性", "遗传异质性", "母系遗传"],
+    "answer": 2, "explanation": "两个不同的基因都可以导致相似的临床表型，属于遗传异质性中的基因座异质性。"
+  },
+  {
+    "id": "clinical-variation", "type": "判断", "topic": "clinical",
+    "prompt": "同一家系两名患者携带相同致病变异，临床表现一轻一重，可以用变异性解释。",
+    "options": ["正确", "错误"], "answer": 0,
+    "explanation": "比较的是携带同一变异的不同个体。典型线索是症状、严重程度或受累器官有差异。"
+  },
+  {
+    "id": "clinical-term", "type": "名解", "topic": "clinical",
+    "prompt": "解释 pleiotropy，并举出一个涉及多个器官系统的例子。",
+    "explanation": "多效性指一个基因影响多种性状。例如 Marfan 综合征的 FBN1 致病变异可导致晶状体异位、骨骼异常和主动脉病变。"
+  },
+  {
+    "id": "structure-split", "type": "选择", "topic": "s1",
+    "prompt": "某真核基因的编码序列被内含子隔开，转录后通过剪接连接起来。这样的基因称为什么？",
+    "options": ["复等位基因", "多基因", "断裂基因", "假基因", "融合基因"], "answer": 2,
+    "explanation": "断裂基因的特点是编码序列不连续。内含子可被转录到前体 RNA 中，随后通过剪接去除。"
+  },
+  {
+    "id": "structure-intron", "type": "判断", "topic": "s1",
+    "prompt": "只要一段 DNA 能被转录，就一定能编码蛋白质。",
+    "options": ["正确", "错误"], "answer": 1,
+    "explanation": "前体 mRNA 中的内含子会被剪掉。成熟 mRNA 的 5′ UTR 和 3′ UTR 也能被转录，但通常不翻译成蛋白质。"
+  },
+  {
+    "id": "structure-utr", "type": "选择", "topic": "s1",
+    "prompt": "一段序列在成熟 mRNA 中保留，位于起始密码子上游。它属于哪一部分？",
+    "options": ["启动子", "内含子", "5′ 非翻译区", "3′ 非翻译区"], "answer": 2,
+    "explanation": "成熟 mRNA 中起始密码子之前的区域是 5′ UTR。它属于外显子，通常不编码蛋白质。"
+  },
+  {
+    "id": "structure-boundary", "type": "选择", "topic": "s1",
+    "prompt": "沿 DNA 编码链的 5′→3′ 方向观察，典型内含子的两端依次是什么？",
+    "options": ["AG 和 GT", "GU 和 AG", "GT 和 AC", "GT 和 AG"], "answer": 3,
+    "explanation": "5′ 端的 GT 对应剪接供体，3′ 端的 AG 对应剪接受体。GU 和 AG 是前体 RNA 中的写法。"
+  },
+  {
+    "id": "structure-rule", "type": "名解", "topic": "s1",
+    "prompt": "解释 GT–AG rule，写出对应的 RNA 序列和两端的名称。",
+    "explanation": "典型真核内含子在 DNA 编码链上的 5′ 端以 GT 开始，3′ 端以 AG 结束。前体 RNA 中对应 GU 和 AG，分别位于剪接供体和受体位点，是识别剪接边界的重要信号。"
+  },
+  {
+    "id": "structure-pseudo", "type": "名解", "topic": "s1",
+    "prompt": "解释 pseudogene。假基因是否一定完全不转录？",
+    "explanation": "假基因是与功能基因同源、通常已丧失原有蛋白质编码能力的序列。部分假基因仍可以转录，所以不能把不转录作为定义条件。"
+  },
+  {
+    "id": "structure-repeat", "type": "选择", "topic": "s1",
+    "prompt": "同一位点在两个人的 DNA 中分别为 (CA)₈ 和 (CA)₁₂。最适合用什么标记描述这种差异？",
+    "options": ["SNP", "STR", "染色体三体", "倒位"], "answer": 1,
+    "explanation": "重复单元 CA 首尾相接，两人之间的差异是重复次数。短串联重复序列可用于区分等位基因。"
+  },
+  {
+    "id": "structure-map", "type": "选择", "topic": "s1",
+    "prompt": "研究者用两个标记之间的重组频率估算距离，图上以 cM 为单位。绘制的是哪类图谱？",
+    "options": ["物理图", "序列图", "转录图", "遗传图"], "answer": 3,
+    "explanation": "遗传图反映连锁关系和相对距离。物理图用碱基数表示距离，两种单位没有固定换算关系。"
+  },
+  {
+    "id": "structure-alu", "type": "选择", "topic": "s1",
+    "prompt": "人类基因组里的 Alu 序列属于哪一类？",
+    "options": ["短分散核酸元件", "长分散核酸元件", "单拷贝序列", "微卫星 DNA"], "answer": 0,
+    "explanation": "Alu 是典型的短分散核酸元件（SINE）。微卫星 DNA 的重复单元通常首尾相接。"
+  },
+  {
+    "id": "expression-template", "type": "选择", "topic": "expression",
+    "prompt": "DNA 模板链为 3′–TAC CTT ATT–5′。与其互补的 RNA 序列是哪一项？",
+    "options": ["5′–UAC CUU AUU–3′", "5′–AUG GAA UAA–3′", "5′–ATG GAA TAA–3′", "5′–UAA GAA AUG–3′"], "answer": 1,
+    "explanation": "沿模板链 3′→5′ 读取，合成方向为 5′→3′。TAC 对应 AUG，CTT 对应 GAA，ATT 对应 UAA。RNA 使用 U。"
+  },
+  {
+    "id": "expression-reverse", "type": "选择", "topic": "expression",
+    "prompt": "若模板链写成 5′–TTA TTC CAT–3′，转录所得 RNA 按 5′→3′ 写出应是什么？",
+    "options": ["AAU AAG GUA", "UUA UUC CAU", "AUG GAA UAA", "UAA GAA AUG"], "answer": 2,
+    "explanation": "先从模板链的 3′ 端读起，得到 3′–TAC CTT ATT–5′，再写互补的 RNA。直接从左向右互补会把方向写反。"
+  },
+  {
+    "id": "expression-tata", "type": "选择", "topic": "expression",
+    "prompt": "某基因转录起点上游约 30 bp 处有一段由 TBP 识别的序列。这段序列最可能是什么？",
+    "options": ["TATA 盒", "终止密码子", "剪接受体", "加尾信号"], "answer": 0,
+    "explanation": "TATA 盒是部分基因的核心启动子元件，TBP 结合后有助于形成转录起始复合物。"
+  },
+  {
+    "id": "expression-cis", "type": "选择", "topic": "expression",
+    "prompt": "下列哪项属于反式作用因子？",
+    "options": ["启动子 DNA", "增强子 DNA", "沉默子 DNA", "能结合启动子的转录因子"], "answer": 3,
+    "explanation": "可扩散的转录因子能识别调控序列。启动子、增强子和沉默子属于顺式作用元件。"
+  },
+  {
+    "id": "expression-codon", "type": "判断", "topic": "expression",
+    "prompt": "在标准遗传密码中，AUG 通常为起始密码子，AAA 和 AAG 都可编码赖氨酸。",
+    "options": ["正确", "错误"], "answer": 0,
+    "explanation": "AUG 编码甲硫氨酸，通常用作起始信号。多个密码子可以编码同一种氨基酸，称为简并性。"
+  },
+  {
+    "id": "expression-processing", "type": "简答", "topic": "expression",
+    "prompt": "真核前体 mRNA 成熟要经历哪些典型加工？同一前体怎样形成不同的成熟 mRNA？",
+    "explanation": "典型加工包括 5′ 加帽、剪接、3′ 端切割和加多聚 A 尾。可变剪接可选择不同的剪接位点或外显子组合，从同一前体产生不同转录本。"
+  },
+  {
+    "id": "expression-promoter", "type": "简答", "topic": "expression",
+    "prompt": "一个突变使启动子活性下降，编码序列没有改变。怎样解释蛋白质产量降低、氨基酸序列仍相同？",
+    "explanation": "启动子活性降低可使转录起始频率降低，mRNA 数量减少，蛋白质产量随之下降。若剪接和翻译过程正常，编码序列保持原样，产物的氨基酸序列也可保持不变。"
+  },
+  {
+    "id": "mutation-base", "type": "选择", "topic": "mutation",
+    "prompt": "某 DNA 位点的 G 被 C 替换。按碱基类别，这属于哪种突变？",
+    "options": ["转换", "颠换", "移码", "动态突变"], "answer": 1,
+    "explanation": "G 是嘌呤，C 是嘧啶。跨类别替换称颠换。仅凭 G→C 无法判断具体氨基酸后果。"
+  },
+  {
+    "id": "mutation-same", "type": "选择", "topic": "mutation",
+    "prompt": "编码链 GAA 变成 GAG，两个密码子都对应谷氨酸。哪个组合同时描述了碱基和蛋白质层面的变化？",
+    "options": ["颠换、错义", "转换、无义", "转换、同义", "颠换、同义"], "answer": 2,
+    "explanation": "A→G 是两个嘌呤之间的转换。谷氨酸没有改变，所以在密码子层面属于同义突变。"
+  },
+  {
+    "id": "mutation-missense", "type": "名解", "topic": "mutation",
+    "prompt": "解释 missense mutation，用 HbS 的形成举例。",
+    "explanation": "错义突变使一个编码氨基酸的密码子变为编码另一种氨基酸的密码子。HbS 的典型变异使 HBB 编码链 GAG 变为 GTG，mRNA 上 GAG 变为 GUG，谷氨酸被缬氨酸替换。"
+  },
+  {
+    "id": "mutation-stop", "type": "判断", "topic": "mutation",
+    "prompt": "无义突变可使翻译提前终止，原终止密码子变成有义密码子则可能使多肽链延长。",
+    "options": ["正确", "错误"], "answer": 0,
+    "explanation": "无义突变产生提前终止信号。终止丢失使核糖体继续读取下游序列，可能在另一个终止密码子处停止。"
+  },
+  {
+    "id": "mutation-frame", "type": "选择", "topic": "mutation",
+    "prompt": "在蛋白质编码区中，以下哪种单独改变最可能造成移码？",
+    "options": ["替换一个碱基", "缺失 6 个碱基", "插入 3 个碱基", "缺失 2 个碱基"], "answer": 3,
+    "explanation": "缺失 2 个碱基会改变后续三联密码子的分组。净插入或缺失 3 的倍数个碱基通常保持读框。"
+  },
+  {
+    "id": "mutation-deletion", "type": "判断", "topic": "mutation",
+    "prompt": "编码区缺失 6 个碱基，读框通常保持不变，因此蛋白质功能一定正常。",
+    "options": ["正确", "错误"], "answer": 1,
+    "explanation": "净缺失 6 个碱基通常少两个氨基酸。断点处的密码子也可能改变，若涉及关键结构域，蛋白质功能仍可能受损。"
+  },
+  {
+    "id": "mutation-silent", "type": "判断", "topic": "mutation",
+    "prompt": "所有同义突变都不会影响基因表达和剪接。",
+    "options": ["正确", "错误"], "answer": 1,
+    "explanation": "同义描述的是编码氨基酸不变。变异仍可能影响剪接信号、mRNA 稳定性或翻译效率。"
+  },
+  {
+    "id": "mutation-splice", "type": "选择", "topic": "mutation",
+    "prompt": "某变异破坏了内含子 5′ 端的剪接供体位点。首先应考虑哪种影响？",
+    "options": ["DNA 整体复制停止", "前体 mRNA 剪接异常", "染色体数目增加", "所有蛋白质翻译停止"], "answer": 1,
+    "explanation": "剪接供体识别异常可导致内含子保留、外显子跳跃或使用其他剪接位点，具体结果要看转录本。"
+  },
+  {
+    "id": "repair-uv", "type": "选择", "topic": "repair",
+    "prompt": "人类细胞清除紫外线导致的典型嘧啶二聚体，主要依靠哪种途径？",
+    "options": ["光复活", "错配修复", "核苷酸切除修复", "细菌 SOS 反应"], "answer": 2,
+    "explanation": "核苷酸切除修复切除含损伤的一小段 DNA，再以另一条链为模板补回。人类没有直接拆开二聚体的光复活酶。"
+  },
+  {
+    "id": "repair-mismatch", "type": "选择", "topic": "repair",
+    "prompt": "DNA 复制后发现新合成链中出现 G 与 T 错配，最直接相关的修复途径是什么？",
+    "options": ["错配修复", "光复活", "重组修复", "转录后剪接"], "answer": 0,
+    "explanation": "错配修复识别复制过程中遗留的碱基错配，去除新链上的错误片段后重新合成。"
+  },
+  {
+    "id": "repair-xp", "type": "选择", "topic": "repair",
+    "prompt": "某患儿从小对紫外线高度敏感，已知患经典型着色性干皮病。哪个过程最可能受损？",
+    "options": ["mRNA 加帽", "染色体分离", "核苷酸切除修复", "核糖体组装"], "answer": 2,
+    "explanation": "多数经典型着色性干皮病涉及 NER 缺陷。变异型 XP 可涉及 DNA 损伤旁路合成。"
+  },
+  {
+    "id": "repeat-mechanism", "type": "选择", "topic": "repeat",
+    "prompt": "一个家系中，某基因的同一段三核苷酸重复序列在传递给子代时明显扩增。这最符合哪种机制？",
+    "options": ["整条染色体缺失", "碱基转换", "基因融合", "动态突变"], "answer": 3,
+    "explanation": "串联重复序列拷贝数在代际传递中不稳定并异常扩增，是动态突变的典型表现。"
+  },
+  {
+    "id": "repeat-name", "type": "名解", "topic": "repeat",
+    "prompt": "解释 dynamic mutation，并写出一个相关疾病及其重复单位。",
+    "explanation": "动态突变指串联重复序列的拷贝数在传递中不稳定，典型表现为异常扩增，进而影响基因功能。例如亨廷顿病与 HTT 基因的 CAG 重复扩增相关。"
+  },
+  {
+    "id": "repeat-location", "type": "选择", "topic": "repeat",
+    "prompt": "下列哪种重复扩增位于编码区，可直接使蛋白质中的多聚谷氨酰胺链延长？",
+    "options": ["FMR1 的 CGG", "HTT 的 CAG", "DMPK 的 CTG", "FMR1 的 CTG"], "answer": 1,
+    "explanation": "HTT 的 CAG 位于编码区。FMR1 的 CGG 在 5′ UTR，DMPK 的 CTG 在 3′ UTR，后两者分别影响基因表达和 RNA 剪接调控。"
+  },
+  {
+    "id": "repeat-fmr", "type": "选择", "topic": "repeat",
+    "prompt": "检测发现 FMR1 基因有 90 次 CGG 重复。按常用分界，这属于哪个范围？",
+    "options": ["正常范围", "中间型", "前突变", "全突变"], "answer": 2,
+    "explanation": "约 55～200 次属于前突变范围。全突变通常超过 200 次，常伴异常甲基化和基因表达降低。"
+  },
+  {
+    "id": "repeat-anticipation", "type": "简答", "topic": "repeat",
+    "prompt": "什么是遗传早现？用重复序列扩增解释这一现象，并说明为什么不能据此预测具体发病年龄。",
+    "explanation": "遗传早现指后代比前代发病更早或病情更重。部分重复序列在传递时会扩增，可能加重基因功能异常。发病还受其他遗传因素和环境影响，重复次数不能单独决定个体的发病年龄。"
+  }
+]

@@ -106,7 +106,14 @@ def prepare(study, destination, description, count=5):
         stage = Path(temp)
         with ZipFile(OUTPUT) as apk:
             dex = apk.read("classes.dex")
-        for subject in ("physiology", "medpsych", "genetics"):
+            names = set(apk.namelist())
+            bundled_genetics = "assets/genetics/bank.html" in names
+            bundled_medenglish = "assets/medenglish/checklist.html" in names
+        for subject in ("physiology", "medpsych", "genetics", "medenglish", "anatomy"):
+            if subject == "genetics" and bundled_genetics:
+                continue
+            if subject == "medenglish" and bundled_medenglish:
+                continue
             pack, = [f for f in OUTPUT.parent.glob(subject + "-*.zip")
                      if f.stem.split("-")[-1].encode() in dex]
             data = pack.read_bytes()
